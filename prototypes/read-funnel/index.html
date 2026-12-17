@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Renowned read funnel</title>
-<meta name="claude:search" content="A mobile-first, full-screen swipeable landing flow for a comic series: story slides set directly over blurred comic art, a creator slide with tappable team portraits, an email form that unlocks a free first issue, a tap-to-turn mobile comic reader, and a closing bundle offer. Resembles an Instagram story or onboarding carousel.">
-<link rel="preload" as="image" href="img/bg1.webp">
+<meta name="claude:search" content="A mobile-first, full-screen swipeable landing flow for a comic series: story slides over one wide comic illustration that pans in parallax as you swipe, a creator slide with tappable team portraits, an email form that unlocks a free first issue, a tap-to-turn mobile comic reader, and a closing bundle offer. Resembles an Instagram story or onboarding carousel.">
+<link rel="preload" as="image" href="img/pan.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -21,12 +21,14 @@ button,input{font:inherit}
 /* carousel: every slide carries its own pre-blurred art */
 .deck{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .deck::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:max(56px,env(safe-area-inset-top)) 24px calc(84px + env(safe-area-inset-bottom));background:#0b0d12 center/cover no-repeat}
-.slide::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,9,12,.15) 0%,rgba(8,9,12,.35) 40%,rgba(8,9,12,.82) 100%)}
-.s1{background-image:url(img/bg1.webp)}.s2{background-image:url(img/bg2.webp)}.s3{background-image:url(img/bg3.webp)}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:calc(84px + env(safe-area-inset-top)) 22px calc(76px + env(safe-area-inset-bottom))}
+/* one wide image behind all slides, panned slower than the swipe */
+.pan{position:absolute;inset:0;overflow:hidden;background:#0b0d12}
+.pan img{position:absolute;top:0;left:0;height:100%;width:auto;max-width:none;will-change:transform}
+.pan::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,9,12,.55) 0%,rgba(8,9,12,.1) 16%,rgba(8,9,12,.35) 38%,rgba(8,9,12,.86) 62%,rgba(8,9,12,.94) 100%)}
 .copy{position:relative;width:100%;max-width:520px;text-shadow:0 1px 14px rgba(0,0,0,.55)}
-.copy p{font-size:16.5px;color:#eee7dc}
-.mark{display:block;width:min(78%,340px);height:auto;margin:0 0 22px}
+.copy p{font-size:17.5px;color:#eee7dc}
+.brand{position:absolute;top:calc(18px + env(safe-area-inset-top));left:22px;width:118px;height:auto;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
 
 /* team */
 .team{display:flex;gap:18px;margin:6px 0 14px}
@@ -88,10 +90,11 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
 </head>
 <body>
 <div class="app">
+  <div class="pan" aria-hidden="true"><img id="panimg" src="img/pan.webp" alt="" width="2067" height="1136" fetchpriority="high"></div>
   <div class="deck" id="deck">
     <section class="slide s1" aria-label="About Renowned">
       <div class="copy">
-        <img class="mark" src="img/wordmark.webp" alt="Renowned" width="700" height="257">
+        <h2>A supernatural detective mystery.</h2>
         <p>Denver, 1923. Legendary detective Abraham Bone arrives in town for a gala thrown in his honor, and finds himself the focus of peers and strangers alike.</p>
         <p>In a town that’s seen as much change as he has, Bone must face the twilight of his career, an elusive killer, and something much scarier: a family looking to him for protection.</p>
       </div>
@@ -120,6 +123,7 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
     </section>
   </div>
 
+  <img class="brand" src="img/wordmark.webp" alt="Renowned" width="700" height="257">
   <div class="foot"><div class="dots" id="dots" role="tablist"></div></div>
   <button class="hint" id="hint" type="button" aria-label="Next">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
@@ -158,7 +162,7 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
   const PAGES = ['img/p1.webp', 'img/p2.webp', 'img/p3.webp', 'img/p4.webp', 'img/p5.webp', 'img/p6.webp'];
   const TEAM = [
     {id: 'jordan', name: 'Jordan Johnson', role: 'Writer, creator', bio: 'Jordan is a writer and filmmaker based in Duluth, GA, and the creator of the supernatural detective series Renowned. He’s also directed two short films, including 2021’s Blue Country. He’s married to his best friend. They have two boys and a cat.'},
-    {id: 'azrael', name: 'Azrael Aguiar', role: 'Artist', bio: 'Azrael is an independent illustrator and comic artist working in the industry since 2017. A 2019 Comics graduate of Quanta Academia de Arte, he’s worked on the Periferia Cyberpunk and VHS Horror anthologies, with current projects at Mamakooosa Comics, Stroud Production Company, The Return of Camazotz, and Mauriax.'},
+    {id: 'azrael', name: 'Azrael Maxim', role: 'Artist', bio: 'Azrael is an independent illustrator and comic artist working in the industry since 2017. A 2019 Comics graduate of Quanta Academia de Arte, he’s worked on the Periferia Cyberpunk and VHS Horror anthologies, with current projects at Mamakooosa Comics, Stroud Production Company, The Return of Camazotz, and Mauriax.'},
     {id: 'maja', name: 'Maja Opacic', role: 'Colorist', bio: 'Maja (pronounced Maya) trained at the Academy of Arts and Conservation in Belgrade. With a background in traditional art, she’s returned to her passion for comics, coloring projects including A Haunting on Mars and the comic adaptation of Primitive War.'}
   ];
 
@@ -181,6 +185,24 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
   const slideObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) setIdx(slides.indexOf(e.target)); }), {root: deck, threshold: .6});
   slides.forEach(s => slideObs.observe(s));
   setIdx(0);
+
+  // parallax: background pans at PAN_RATE of the swipe distance
+  const PAN_RATE = 0.35, FOCUS = 0.47; // FOCUS: image x (0-1) centred on slide 1
+  const panimg = document.getElementById('panimg');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let raf = 0;
+  const pan = () => {
+    raf = 0;
+    const vw = deck.clientWidth, iw = panimg.getBoundingClientRect().width || vw;
+    const span = PAN_RATE * vw * (slides.length - 1);
+    let x0 = FOCUS * iw - vw / 2;
+    x0 = Math.max(0, Math.min(x0, iw - vw - span));
+    const x = x0 + (still ? 0 : deck.scrollLeft * PAN_RATE);
+    panimg.style.transform = `translate3d(${-Math.max(0, Math.min(x, iw - vw))}px,0,0)`;
+  };
+  deck.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(pan); }, {passive: true});
+  addEventListener('resize', pan);
+  panimg.complete ? pan() : panimg.addEventListener('load', pan);
   hint.addEventListener('click', () => go(idx + 1));
 
   // team switcher
