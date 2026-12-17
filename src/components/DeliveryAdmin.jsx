@@ -661,7 +661,7 @@ export default function DeliveryAdmin() {
     <section className="editor-shell delivery-workspace delivery-workspace--streamlined">
       <header className="delivery-topbar">
         <div className="delivery-topbar__left">
-          <p className="editor-header__eyebrow">Delivery</p>
+          <span className="delivery-topbar__label">Campaign</span>
           <div className="delivery-topbar__picker">
             {projects.length ? (
               <select

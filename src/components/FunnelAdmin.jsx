@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { AdminHeader } from "./AdminUI";
 
 const SECTION_LABELS = [
   ["intro", "Intro"],
@@ -40,20 +41,29 @@ export default function FunnelAdmin() {
       .catch((err) => setError(err.message));
   }, []);
 
-  if (error) return <div className="admin-empty-state">{error}</div>;
-  if (!analytics) return <div className="admin-empty-state">Loading funnel data…</div>;
+  const shell = (body, meta) => (
+    <div className="adm-page">
+      <AdminHeader title="/read funnel" meta={meta} />
+      {body}
+    </div>
+  );
+
+  if (error) return shell(<p className="adm-empty">{error}</p>);
+  if (!analytics) return shell(<p className="adm-empty">Loading…</p>);
   if (!analytics.totalSessions) {
-    return <div className="admin-empty-state">No /read activity yet — data will appear once readers start visiting.</div>;
+    return shell(<p className="adm-empty">No /read visits yet. Numbers appear once people start arriving.</p>);
   }
 
   const introCount = analytics.sections.intro || analytics.totalSessions;
   const maxPageSessions = analytics.pageDropoff.reduce((max, row) => Math.max(max, row.sessions), 0);
 
   return (
-    <div className="admin-orders">
-      <div className="admin-workspace-header">
-        <h2>Funnel</h2>
-        <p className="field-help">{analytics.totalSessions} session{analytics.totalSessions !== 1 ? "s" : ""} on /read</p>
+    <div className="adm-page">
+      <AdminHeader
+        title="/read funnel"
+        meta={<span>{analytics.totalSessions} visit{analytics.totalSessions !== 1 ? "s" : ""} to /read</span>}
+      />
+      <div>
       </div>
 
       <div className="dashboard-stat-grid">
@@ -72,7 +82,7 @@ export default function FunnelAdmin() {
 
       <section className="dashboard-section">
         <h3>CTA clicks</h3>
-        <table className="orders-table">
+        <div className="adm-table-wrap"><table className="orders-table">
           <thead>
             <tr>
               <th>Action</th>
@@ -89,7 +99,7 @@ export default function FunnelAdmin() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       {analytics.pageDropoff.length ? (

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { api } from "../lib/api";
+import { Card } from "./AdminUI";
 
 // Renders each PDF page in the browser (pdf.js), sends it to the server one page
 // at a time, and the server makes the phone/zoom WebP sizes. Committing the
@@ -30,7 +31,7 @@ async function renderPage(pdf, number) {
   return blob;
 }
 
-export default function ReaderPagesCard({ issue, onAdminData }) {
+export default function ReaderPagesCard({ issue, onAdminData, className = "" }) {
   const inputRef = useRef(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,19 +77,18 @@ export default function ReaderPagesCard({ issue, onAdminData }) {
   }
 
   return (
-    <div className="editor-card">
-      <h3 className="editor-card__label">Free reader pages (/read)</h3>
-      <p style={{ margin: "0 0 10px", opacity: 0.75, fontSize: "14px" }}>
-        Drop in the digital-edition PDF (RGB, trimmed, no bleed or crop marks). Each page becomes a phone-size and a
-        zoom-size image, shown only to readers who enter their email on /read. Requires “Free to read in full” above.
-      </p>
-      <p style={{ margin: "0 0 10px", opacity: 0.75, fontSize: "14px" }}>
+    <Card
+      className={className}
+      title="Free reader pages (/read)"
+      hint="Upload the digital-edition PDF (RGB, trimmed, no bleed or crop marks). Each page is turned into phone and zoom images that only people who entered their email on /read can open."
+    >
+      <p className={`adm-note ${!issue.isFree && pages.length ? "is-warning" : ""}`}>
         {pages.length ? `${pages.length} pages uploaded.` : "No pages uploaded yet."}
-        {!issue.isFree && pages.length ? " Not live: “Free to read in full” is off." : ""}
+        {!issue.isFree && pages.length ? " Not live: turn on “Free to read in full” and save." : ""}
       </p>
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-        <label className="button-primary" style={{ cursor: busy ? "wait" : "pointer", opacity: busy ? 0.6 : 1 }}>
-          {pages.length ? "Replace with a new PDF" : "Upload PDF"}
+      <div className="adm-inline">
+        <label className={`button-secondary ${busy ? "is-busy" : ""}`}>
+          {pages.length ? "Replace PDF" : "Upload PDF"}
           <input
             ref={inputRef}
             type="file"
@@ -99,12 +99,12 @@ export default function ReaderPagesCard({ issue, onAdminData }) {
           />
         </label>
         {pages.length ? (
-          <button className="button-secondary" type="button" disabled={busy} onClick={clearPages}>
+          <button className="button-danger" type="button" disabled={busy} onClick={clearPages}>
             Remove pages
           </button>
         ) : null}
-        {status ? <span role="status">{status}</span> : null}
+        {status ? <span className="adm-save-state" role="status">{status}</span> : null}
       </div>
-    </div>
+    </Card>
   );
 }

@@ -8,7 +8,7 @@ import ShareLinksAdmin from "./ShareLinksAdmin";
 import FunnelAdmin from "./FunnelAdmin";
 import ReaderPagesCard from "./ReaderPagesCard";
 import { usePageSeo } from "../lib/seo";
-import { useAutosave } from "../hooks/useAutosave";
+import { AdminHeader, Card, Field, SaveControls, Toggle, confirmDiscard, useDraft } from "./AdminUI";
 
 function formatDateTime(dateString) {
   if (!dateString) {
@@ -58,48 +58,33 @@ function formatRelativeTime(dateString) {
   return formatter.format(Math.round(diffMinutes / 525600), "year");
 }
 
-function Field({ label, value, onChange, multiline = false }) {
-  return (
-    <label className={`field ${multiline ? "field--multiline" : ""}`}>
-      <span>{label}</span>
-      {multiline ? (
-        <textarea rows={4} value={value} onChange={(event) => onChange(event.target.value)} />
-      ) : (
-        <input value={value} onChange={(event) => onChange(event.target.value)} />
-      )}
-    </label>
-  );
-}
-
 // Sale toggle shared by issue prices and the bundle price: enabling it and
 // saving derives a discounted Stripe Price from the current base price
 // server-side (see ensureSalePrice in server.js) — the base price is never
 // edited or deleted, so toggling off always reverts cleanly.
 function SaleFields({ sale, onChange }) {
   const current = sale || { enabled: false, percent: 20 };
+  const hint =
+    current.enabled && current.priceId && current.percentApplied === current.percent
+      ? "Sale price is live in Stripe."
+      : current.enabled
+        ? "Save to create the discounted Stripe price."
+        : "Creates a discounted Stripe price from the base price.";
   return (
-    <div className="editor-card__sale" style={{ marginTop: "12px" }}>
-      <label className="checkbox-row">
-        <input
-          type="checkbox"
-          checked={Boolean(current.enabled)}
-          onChange={(e) => onChange({ ...current, enabled: e.target.checked })}
-        />
-        <span>Sale</span>
-      </label>
+    <div className="adm-stack">
+      <Toggle
+        label="On sale"
+        hint={hint}
+        checked={current.enabled}
+        onChange={(enabled) => onChange({ ...current, enabled })}
+      />
       {current.enabled ? (
-        <div className="delivery-form-grid" style={{ marginTop: "8px" }}>
-          <Field
-            label="Percent off"
-            value={String(current.percent ?? 20)}
-            onChange={(v) => onChange({ ...current, percent: Number(v) || 0 })}
-          />
-        </div>
-      ) : null}
-      {current.enabled && current.priceId && current.percentApplied === current.percent ? (
-        <p className="editor-card__hint">Sale price is live in Stripe.</p>
-      ) : current.enabled ? (
-        <p className="editor-card__hint">Save to create the discounted Stripe price.</p>
+        <Field
+          label="Percent off"
+          type="number"
+          value={String(current.percent ?? 20)}
+          onChange={(v) => onChange({ ...current, percent: Number(v) || 0 })}
+        />
       ) : null}
     </div>
   );
@@ -107,90 +92,6 @@ function SaleFields({ sale, onChange }) {
 
 function normalizeFolderName(value) {
   return String(value || "").trim();
-}
-
-function AssetListField({ label, values, onChange, assets, helperText }) {
-  const imageAssets = assets.filter(isImageAsset);
-  const [pickerState, setPickerState] = useState({ open: false, index: -1, mode: "replace" });
-
-  function updateItem(index, nextValue) {
-    onChange(
-      values.map((value, currentIndex) => (currentIndex === index ? nextValue : value)).filter(Boolean)
-    );
-  }
-
-  function removeItem(index) {
-    onChange(values.filter((_, currentIndex) => currentIndex !== index));
-  }
-
-  function addItem(value) {
-    const trimmed = value.trim();
-    if (!trimmed) {
-      return;
-    }
-    onChange([...values, trimmed]);
-  }
-
-  return (
-    <div className="asset-list-field">
-      <div className="asset-list-field__header">
-        <h3>{label}</h3>
-        <span>{values.length} selected</span>
-      </div>
-      <div className="asset-list-field__items">
-        {values.map((value, index) => (
-          <div key={`${value}-${index}`} className="asset-list-field__item">
-            <div className="asset-media-row">
-              <div className="asset-media-row__header">
-                <span>{label} {index + 1}</span>
-              </div>
-              <button
-                className={`asset-field__preview-button asset-media-row__thumb ${value ? "" : "is-empty"}`}
-                type="button"
-                onClick={() => setPickerState({ open: true, index, mode: "replace" })}
-              >
-                {value ? (
-                  <img className="asset-list-field__preview" src={value} alt={`${label} ${index + 1}`} />
-                ) : (
-                  <span className="asset-field__empty">Click to choose from library</span>
-                )}
-              </button>
-              <div className="asset-media-row__inline-actions">
-                <button className="asset-media-row__link" type="button" onClick={() => removeItem(index)}>
-                  Remove item
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="asset-list-field__add">
-        <button
-          className="button-secondary"
-          type="button"
-          onClick={() => setPickerState({ open: true, index: -1, mode: "add" })}
-        >
-          Add from library
-        </button>
-      </div>
-      {helperText ? <p className="field-help">{helperText}</p> : null}
-      <AssetPickerModal
-        title={pickerState.mode === "add" ? `Add ${label}` : `Choose ${label}`}
-        assets={imageAssets}
-        isOpen={pickerState.open}
-        onClose={() => setPickerState({ open: false, index: -1, mode: "replace" })}
-        onPick={(nextValue) => {
-          if (pickerState.mode === "add") {
-            addItem(nextValue);
-            return;
-          }
-          if (pickerState.index >= 0) {
-            updateItem(pickerState.index, nextValue);
-          }
-        }}
-      />
-    </div>
-  );
 }
 
 function ImageReplaceRow({ label, value, assets, onReplace, buttonLabel = "Replace" }) {
@@ -207,7 +108,7 @@ function ImageReplaceRow({ label, value, assets, onReplace, buttonLabel = "Repla
           <div className="workspace-image-row__empty">No image assigned</div>
         )}
       </div>
-      <button className="button-primary workspace-image-row__button" type="button" onClick={() => setPickerOpen(true)}>
+      <button className="button-secondary workspace-image-row__button" type="button" onClick={() => setPickerOpen(true)}>
         {buttonLabel}
       </button>
       <AssetPickerModal
@@ -249,10 +150,9 @@ function IssueGalleryManager({
   return (
     <div className="workspace-gallery-manager">
       <div className="workspace-gallery-manager__header">
-        <div>
-          <h3>Issue Images</h3>
-          <p className="field-help">These images power both the bottom gallery and the reader. Mark one as featured to use it at the top of the issue page.</p>
-        </div>
+        <p className="adm-hint">
+          Art shown in the issue page gallery and its preview reader. The featured image leads the issue page.
+        </p>
         <button className="button-secondary" type="button" onClick={() => setPickerOpen(true)}>
           Add image
         </button>
@@ -299,26 +199,6 @@ function IssueGalleryManager({
           setPickerOpen(false);
         }}
       />
-    </div>
-  );
-}
-
-function EditorHeader({ title, subtitle, status, onSave }) {
-  return (
-    <div className="editor-header">
-      <div>
-        <p className="editor-header__eyebrow">Admin</p>
-        <h1>{title}</h1>
-        {subtitle ? <p>{subtitle}</p> : null}
-      </div>
-      <div className="editor-header__actions">
-        <span className={`status-pill ${status.includes("Error") ? "status-pill--error" : ""}`}>
-          {status}
-        </span>
-        <button className="button-primary" type="button" onClick={onSave}>
-          Save now
-        </button>
-      </div>
     </div>
   );
 }
@@ -436,329 +316,241 @@ function PageEditor({ pages, assets, onSave, title = "Pages", teamMembers = [], 
   const homePanels = draft.slug === "/" ? getHomePanels(draft) : [];
 
   return (
-    <section className="workspace-detail">
-      <header className="workspace-detail__header">
-        <div className="workspace-detail__heading">
-          <h1>{draft.title || title}</h1>
-          <p>
+    <section className="adm-page">
+      <AdminHeader
+        title={draft.title || title}
+        meta={
+          <>
             <span>{draft.slug || "/"}</span>
-            <span className="workspace-detail__meta-sep">
-              {draft.status === "published" ? "Published" : "Draft"}
-            </span>
-          </p>
-        </div>
-      </header>
+            <span>{draft.status === "published" ? "Published" : "Draft"}</span>
+            {saveStatus ? <span className="adm-save-state">{saveStatus}</span> : null}
+          </>
+        }
+      />
+      <p className="adm-note">Text on this page lives in code. Images here save as soon as you pick one.</p>
 
-      <p className="workspace-inline-note">
-        This page is managed in code. Only images can be updated here.
-      </p>
-      {saveStatus ? <p className="workspace-inline-note">{saveStatus}</p> : null}
-
-      <div className="workspace-read-view">
-        <section className="workspace-read-section">
-          <h2>Hero</h2>
-          <div className="workspace-read-copy">
-            <p className="workspace-read-copy__title">{draft.hero?.title || draft.title}</p>
-            {draft.hero?.subtitle ? <p>{draft.hero.subtitle}</p> : null}
-            {draft.hero?.intro ? <p>{draft.hero.intro}</p> : null}
-          </div>
-        </section>
-
-        <section className="workspace-read-section">
-          <h2>Images</h2>
-          <div className="workspace-image-list">
+      <Card title="Images">
+        <div className="workspace-image-list">
+          <ImageReplaceRow
+            label="Background image"
+            value={draft.hero?.backgroundImage || ""}
+            assets={assets}
+            onReplace={(value) => update(["hero", "backgroundImage"], value, "Background image updated.")}
+          />
+          {draft.hero?.titleImage ? (
             <ImageReplaceRow
-              label="Background Image"
-              value={draft.hero?.backgroundImage || ""}
+              label="Title image"
+              value={draft.hero.titleImage}
               assets={assets}
-              onReplace={(value) => update(["hero", "backgroundImage"], value, "Background image updated.")}
+              onReplace={(value) => update(["hero", "titleImage"], value, "Title image updated.")}
             />
-            {draft.hero?.titleImage ? (
-              <ImageReplaceRow
-                label="Title Image"
-                value={draft.hero.titleImage}
-                assets={assets}
-                onReplace={(value) => update(["hero", "titleImage"], value, "Title image updated.")}
-              />
-            ) : null}
-            {homePanels.map((panel) => (
-              <ImageReplaceRow
-                key={panel.href}
-                label={`${panel.label} Image`}
-                value={panel.image || ""}
-                assets={assets}
-                onReplace={(value) => updateHomePanelImage(panel.href, value)}
-              />
-            ))}
-            {teamMembers.length > 0 && teamMembers.map((member) => (
-              <ImageReplaceRow
-                key={member.id}
-                label={member.name}
-                value={member.image || ""}
-                assets={assets}
-                onReplace={async (value) => {
-                  setSaveStatus("Updating photo...");
-                  try {
-                    await onSaveTeamMember({ ...member, image: value });
-                    setSaveStatus(`${member.name} photo updated.`);
-                  } catch (error) {
-                    setSaveStatus(error.message || "Unable to update photo.");
-                  }
-                }}
-              />
-            ))}
-          </div>
-        </section>
-      </div>
+          ) : null}
+          {homePanels.map((panel) => (
+            <ImageReplaceRow
+              key={panel.href}
+              label={`${panel.label} panel image`}
+              value={panel.image || ""}
+              assets={assets}
+              onReplace={(value) => updateHomePanelImage(panel.href, value)}
+            />
+          ))}
+        </div>
+      </Card>
+
+      {teamMembers.length ? (
+        <div className="adm-stack">
+          <h2 className="adm-section-title">Team</h2>
+          {teamMembers.map((member) => (
+            <TeamMemberCard key={member.id} member={member} assets={assets} onSave={onSaveTeamMember} />
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }
 
-function IssueEditor({ issues, assets, onSave, onAdminData, title = "Issues" }) {
-  const selected = issues[0];
-  const [draft, setDraft] = useState(selected);
-  const [saveStatus, setSaveStatus] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
+function TeamMemberCard({ member, assets, onSave }) {
+  const editor = useDraft(member, onSave, member.id);
+  const draft = editor.draft;
+  const set = (field) => (value) => editor.setDraft((current) => ({ ...current, [field]: value }));
+  return (
+    <Card title={member.name || "Team member"} actions={<SaveControls editor={editor} />}>
+      <div className="adm-team">
+        <AssetField label="Photo" value={draft.image || ""} assets={assets} filter="image" onChange={set("image")} />
+        <div className="adm-stack">
+          <div className="adm-grid-2">
+            <Field label="Name" value={draft.name || ""} onChange={set("name")} />
+            <Field label="Role" value={draft.role || ""} onChange={set("role")} />
+          </div>
+          <Field label="Bio" multiline rows={5} value={draft.bio || ""} onChange={set("bio")} />
+        </div>
+      </div>
+    </Card>
+  );
+}
 
-  useEffect(() => {
-    setDraft(selected);
-    setSaveStatus("");
-  }, [selected?.id]);
-
-  function setShopField(field, value) {
-    setDraft((d) => ({ ...d, shop: { ...(d.shop || {}), [field]: value } }));
-  }
-
-  async function save() {
-    if (!draft || isSaving) return;
-    setIsSaving(true);
-    setSaveStatus("Saving…");
-    try {
-      await onSave(draft);
-      setSaveStatus("Saved.");
-    } catch (err) {
-      setSaveStatus(err.message || "Save failed.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  async function saveImageUpdate(nextDraft) {
-    setDraft(nextDraft);
-    setSaveStatus("Saving…");
-    try {
-      await onSave(nextDraft);
-      setSaveStatus("Saved.");
-    } catch (err) {
-      setSaveStatus(err.message || "Save failed.");
-    }
-  }
+function IssueEditor({ issue, assets, onSave, onAdminData, onBack }) {
+  const editor = useDraft(issue, onSave, issue?.id);
+  const draft = editor.draft;
 
   if (!draft) return null;
 
   const shop = draft.shop || {};
+  const set = (field) => (value) => editor.setDraft((d) => ({ ...d, [field]: value }));
+  const setShop = (field) => (value) => editor.setDraft((d) => ({ ...d, shop: { ...(d.shop || {}), [field]: value } }));
+  const priceNote = (priceId, price) =>
+    priceId ? (price ? `Live price: ${price}` : "This Price ID wasn't found in Stripe.") : "Paste a Stripe Price ID to sell this format.";
+  const focalY = Number.isFinite(draft.carouselFocalY) ? draft.carouselFocalY : 22;
 
   return (
-    <section className="workspace-detail">
-        <header className="workspace-detail__header">
-          <div className="workspace-detail__heading">
-            <h1>{draft.title}</h1>
-            <p>
-              <span>{draft.slug}</span>
-              <span className="workspace-detail__meta-sep">
-                {draft.status === "published" ? "Published" : "Draft"}
-              </span>
-            </p>
-          </div>
-          <div className="workspace-detail__actions">
-            {saveStatus && <span className="status-line">{saveStatus}</span>}
-            <button type="button" className="button-primary" onClick={save} disabled={isSaving}>
-              Save
-            </button>
-          </div>
-        </header>
+    <section className="adm-page">
+      <AdminHeader
+        sticky
+        back={{ label: "Products", onClick: onBack }}
+        title={draft.title || "Untitled issue"}
+        meta={
+          <>
+            <span>{draft.slug}</span>
+            <span className={`adm-chip ${draft.status === "published" ? "adm-chip--ok" : ""}`}>
+              {draft.status === "published" ? "Published" : "Draft"}
+            </span>
+            <span className={`adm-chip ${shop.listedInShop ? "adm-chip--ok" : ""}`}>
+              {shop.listedInShop ? "In shop" : "Not in shop"}
+            </span>
+            {draft.isFree ? <span className="adm-chip adm-chip--accent">Free</span> : null}
+          </>
+        }
+        actions={<SaveControls editor={editor} />}
+      />
 
-        <div className="workspace-read-view">
+      <div className="adm-editor">
+        <div className="adm-editor__main">
+          <Card title="Details" className="adm-o2">
+            <div className="adm-grid-2">
+              <Field label="Title" value={draft.title || ""} onChange={set("title")} />
+              <Field label="Short label" hint="e.g. Chapter 1" value={draft.shortLabel || ""} onChange={set("shortLabel")} />
+              <Field label="Release date" value={draft.releaseDate || ""} onChange={set("releaseDate")} />
+              <Field label="Writer" value={draft.writer || ""} onChange={set("writer")} />
+              <Field label="Artist" value={draft.artist || ""} onChange={set("artist")} />
+              <Field label="Colorist" value={draft.colorist || ""} onChange={set("colorist")} />
+            </div>
+            <Field label="Description" multiline rows={6} value={draft.description || ""} onChange={set("description")} />
+            <Field
+              label="Homepage blurb"
+              hint="Shown under the cover on the homepage. Leave empty to use the first line of the description."
+              multiline
+              rows={3}
+              value={draft.homeHook || ""}
+              onChange={set("homeHook")}
+            />
+          </Card>
 
-          {/* Content */}
-          <section className="workspace-read-section">
-            <h2>Content</h2>
-            <div className="editor-card">
+          <Card title="Cover" className="adm-o5">
+            <div className="adm-cover">
               <AssetField
-                label="Cover image (used on buy page and issue cards)"
+                label="Cover image"
                 value={draft.coverImage || ""}
                 assets={assets}
                 filter="image"
-                onChange={(v) => saveImageUpdate({ ...draft, coverImage: v, featuredImage: v })}
+                onChange={(v) => editor.setDraft((d) => ({ ...d, coverImage: v, featuredImage: v }))}
               />
-            </div>
-            <div className="editor-card">
-              <h3 className="editor-card__label">Home carousel crop position</h3>
-              <p className="editor-card__hint">
-                The homepage carousel crops the cover to a 16:9 strip. Drag to move the crop up or down if it's cutting off the wrong part of the art.
-              </p>
-              <div className="cover-focal-editor">
+              <div className="adm-stack">
+                <span className="adm-label">Homepage crop</span>
                 <div
                   className="cover-focal-editor__preview"
                   style={{
                     backgroundImage: draft.coverImage ? `url(${draft.coverImage})` : "none",
-                    backgroundPositionY: `${Number.isFinite(draft.carouselFocalY) ? draft.carouselFocalY : 22}%`,
+                    backgroundPositionY: `${focalY}%`,
                   }}
                 />
                 <input
+                  className="adm-range"
                   type="range"
                   min="0"
                   max="100"
-                  value={Number.isFinite(draft.carouselFocalY) ? draft.carouselFocalY : 22}
-                  onChange={(e) => setDraft((d) => ({ ...d, carouselFocalY: Number(e.target.value) }))}
+                  value={focalY}
+                  aria-label="Homepage crop position"
+                  onChange={(e) => set("carouselFocalY")(Number(e.target.value))}
                 />
+                <small className="adm-hint">The homepage shows the cover as a 16:9 strip. Slide to choose which part.</small>
               </div>
             </div>
-            <div className="editor-card">
-              <div className="delivery-form-grid">
-                <Field label="Title" value={draft.title || ""} onChange={(v) => setDraft((d) => ({ ...d, title: v }))} />
-                <Field label="Short label (e.g. Chapter 1)" value={draft.shortLabel || ""} onChange={(v) => setDraft((d) => ({ ...d, shortLabel: v }))} />
-                <Field label="Release date" value={draft.releaseDate || ""} onChange={(v) => setDraft((d) => ({ ...d, releaseDate: v }))} />
-                <Field label="Writer" value={draft.writer || ""} onChange={(v) => setDraft((d) => ({ ...d, writer: v }))} />
-                <Field label="Artist" value={draft.artist || ""} onChange={(v) => setDraft((d) => ({ ...d, artist: v }))} />
-                <Field label="Colorist" value={draft.colorist || ""} onChange={(v) => setDraft((d) => ({ ...d, colorist: v }))} />
-              </div>
-              <div className="delivery-form-grid delivery-form-grid--full" style={{ marginTop: "12px" }}>
-                <Field label="Description" value={draft.description || ""} multiline onChange={(v) => setDraft((d) => ({ ...d, description: v }))} />
-              </div>
-              <div className="delivery-form-grid delivery-form-grid--full" style={{ marginTop: "12px" }}>
-                <Field
-                  label="Home carousel blurb (shown under the cover on the homepage; falls back to the first line of the description if empty)"
-                  value={draft.homeHook || ""}
-                  multiline
-                  onChange={(v) => setDraft((d) => ({ ...d, homeHook: v }))}
-                />
-              </div>
-            </div>
-            <div className="editor-card">
-              <h3 className="editor-card__label">Preview / Reader</h3>
-              <div className="delivery-form-grid">
-                <Field label="Preview button label" value={draft.previewLabel || ""} onChange={(v) => setDraft((d) => ({ ...d, previewLabel: v }))} />
-                <Field label="Preview URL" value={draft.previewUrl || ""} onChange={(v) => setDraft((d) => ({ ...d, previewUrl: v }))} />
-                <Field label="Reader button label" value={draft.readerLabel || ""} onChange={(v) => setDraft((d) => ({ ...d, readerLabel: v }))} />
-                <Field label="Reader PDF URL" value={draft.readerPdfUrl || ""} onChange={(v) => setDraft((d) => ({ ...d, readerPdfUrl: v }))} />
-              </div>
-              <label className="checkbox-row" style={{ marginTop: "12px" }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(draft.isFree)}
-                  onChange={(e) => setDraft((d) => ({ ...d, isFree: e.target.checked }))}
-                />
-                <span>Free to read in full (no preview paywall)</span>
-              </label>
-              {!draft.isFree ? (
-                <div className="delivery-form-grid" style={{ marginTop: "12px" }}>
-                  <Field
-                    label="Preview page limit"
-                    value={String(draft.previewPageLimit ?? 5)}
-                    onChange={(v) => setDraft((d) => ({ ...d, previewPageLimit: Number(v) || 5 }))}
-                  />
-                </div>
-              ) : null}
-            </div>
-            <ReaderPagesCard issue={issues[0]} onAdminData={onAdminData} />
-            <div className="editor-card">
-              <h3 className="editor-card__label">Status</h3>
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={draft.status === "published"}
-                  onChange={(e) => setDraft((d) => ({ ...d, status: e.target.checked ? "published" : "draft" }))}
-                />
-                <span>Published</span>
-              </label>
-            </div>
-          </section>
+          </Card>
 
-          {/* Images */}
-          <section className="workspace-read-section">
-            <h2>Images</h2>
+          <Card title="Gallery" className="adm-o6">
             <IssueGalleryManager
               featuredImage={draft.featuredImage || draft.coverImage || ""}
               galleryImages={draft.heroAssets || []}
               assets={assets}
-              onChangeFeatured={(value) => saveImageUpdate({ ...draft, featuredImage: value, coverImage: value })}
-              onChangeGallery={(value) => saveImageUpdate({ ...draft, heroAssets: value })}
+              onChangeFeatured={(value) => editor.setDraft((d) => ({ ...d, featuredImage: value, coverImage: value }))}
+              onChangeGallery={(value) => editor.setDraft((d) => ({ ...d, heroAssets: value }))}
             />
-          </section>
+          </Card>
 
-          {/* Shop */}
-          <section className="workspace-read-section">
-            <h2>Shop</h2>
-
-            <div className="editor-card">
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={Boolean(shop.listedInShop)}
-                  onChange={(e) => setShopField("listedInShop", e.target.checked)}
-                />
-                <span>Listed in shop</span>
-              </label>
-            </div>
-
-            <div className="editor-card">
-              <h3 className="editor-card__label">Digital</h3>
-              <p className="editor-card__hint">
-                Price is pulled live from Stripe — {shop.digitalPriceId ? (shop.digitalPrice || "not found in Stripe") : "set a Price ID to show a price"}.
-              </p>
-              <div className="delivery-form-grid">
-                <Field
-                  label="Stripe Price ID"
-                  value={shop.digitalPriceId || ""}
-                  onChange={(v) => setShopField("digitalPriceId", v)}
-                />
-              </div>
-              <div className="delivery-form-grid delivery-form-grid--full" style={{ marginTop: "12px" }}>
-                <AssetField
-                  label="Digital PDF asset"
-                  value={shop.digitalAssetId || ""}
-                  assets={assets}
-                  filter="pdf"
-                  onChange={(v) => setShopField("digitalAssetId", v)}
-                />
-              </div>
-              <SaleFields sale={shop.digitalSale} onChange={(next) => setDraft((d) => ({ ...d, shop: { ...(d.shop || {}), digitalSale: next } }))} />
-            </div>
-
-            <div className="editor-card">
-              <h3 className="editor-card__label">Physical</h3>
-              <p className="editor-card__hint">
-                Price is pulled live from Stripe — {shop.physicalPriceId ? (shop.physicalPrice || "not found in Stripe") : "set a Price ID to show a price"}.
-              </p>
-              <div className="delivery-form-grid">
-                <Field
-                  label="Stripe Price ID"
-                  value={shop.physicalPriceId || ""}
-                  onChange={(v) => setShopField("physicalPriceId", v)}
-                />
-                <Field
-                  label="Stock remaining (blank = unlimited)"
-                  value={shop.physicalStock != null ? String(shop.physicalStock) : ""}
-                  onChange={(v) => setShopField("physicalStock", v.trim() === "" ? null : Math.max(Math.trunc(Number(v)) || 0, 0))}
-                />
-              </div>
-              <SaleFields sale={shop.physicalSale} onChange={(next) => setDraft((d) => ({ ...d, shop: { ...(d.shop || {}), physicalSale: next } }))} />
-            </div>
-
-            <div className="editor-card">
-              <h3 className="editor-card__label">External URL</h3>
-              <p className="editor-card__hint">Used as the buy button link when no Stripe Price ID is set — for pre-launch pages, Kickstarter campaigns, etc.</p>
-              <Field
-                label="URL"
-                value={shop.externalUrl || ""}
-                onChange={(v) => setShopField("externalUrl", v)}
-              />
-            </div>
-          </section>
-
+          <ReaderPagesCard issue={issue} onAdminData={onAdminData} className="adm-o7" />
         </div>
-      </section>
+
+        <aside className="adm-editor__side">
+          <Card title="Visibility" className="adm-o1">
+            <Toggle
+              label="Published"
+              hint="The issue page is live on the site."
+              checked={draft.status === "published"}
+              onChange={(on) => set("status")(on ? "published" : "draft")}
+            />
+            <Toggle label="Listed in shop" hint="Shows on /shop and can be bought." checked={shop.listedInShop} onChange={setShop("listedInShop")} />
+            <Toggle
+              label="Free to read in full"
+              hint="No paywall in the issue reader. Required for /read."
+              checked={draft.isFree}
+              onChange={set("isFree")}
+            />
+            {!draft.isFree ? (
+              <Field
+                label="Free preview pages"
+                type="number"
+                value={String(draft.previewPageLimit ?? 5)}
+                onChange={(v) => set("previewPageLimit")(Number(v) || 5)}
+              />
+            ) : null}
+          </Card>
+
+          <Card title="Digital" className="adm-o3" hint={priceNote(shop.digitalPriceId, shop.digitalPrice)}>
+            <Field label="Stripe Price ID" placeholder="price_…" value={shop.digitalPriceId || ""} onChange={setShop("digitalPriceId")} />
+            <AssetField label="Download PDF" value={shop.digitalAssetId || ""} assets={assets} filter="pdf" onChange={setShop("digitalAssetId")} />
+            <SaleFields sale={shop.digitalSale} onChange={setShop("digitalSale")} />
+          </Card>
+
+          <Card title="Physical" className="adm-o4" hint={priceNote(shop.physicalPriceId, shop.physicalPrice)}>
+            <Field label="Stripe Price ID" placeholder="price_…" value={shop.physicalPriceId || ""} onChange={setShop("physicalPriceId")} />
+            <Field
+              label="Stock remaining"
+              hint="Leave blank for unlimited."
+              type="number"
+              value={shop.physicalStock != null ? String(shop.physicalStock) : ""}
+              onChange={(v) => setShop("physicalStock")(v.trim() === "" ? null : Math.max(Math.trunc(Number(v)) || 0, 0))}
+            />
+            <SaleFields sale={shop.physicalSale} onChange={setShop("physicalSale")} />
+          </Card>
+
+          <details className="adm-card adm-advanced adm-o8">
+            <summary>Advanced</summary>
+            <div className="adm-stack">
+              <Field
+                label="External buy link"
+                hint="Used for the buy button when no Stripe Price ID is set (pre-launch, Kickstarter)."
+                value={shop.externalUrl || ""}
+                onChange={setShop("externalUrl")}
+              />
+              <Field label="Preview button label" value={draft.previewLabel || ""} onChange={set("previewLabel")} />
+              <Field label="Preview link" value={draft.previewUrl || ""} onChange={set("previewUrl")} />
+              <Field label="Reader button label" value={draft.readerLabel || ""} onChange={set("readerLabel")} />
+              <Field label="Reader PDF link" value={draft.readerPdfUrl || ""} onChange={set("readerPdfUrl")} />
+            </div>
+          </details>
+        </aside>
+      </div>
+    </section>
   );
 }
 
@@ -769,7 +561,6 @@ function LettersAdmin({ letters, onSave }) {
   const archivedLetters = letters
     .filter((letter) => letter.status === "archived")
     .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt));
-  const pendingLetters = activeLetters.filter((letter) => letter.status !== "approved" && letter.status !== "rejected");
   const defaultLetter = activeLetters[0] || letters[0];
   const [selectedId, setSelectedId] = useState(defaultLetter?.id || "");
   const [showArchived, setShowArchived] = useState(false);
@@ -807,12 +598,8 @@ function LettersAdmin({ letters, onSave }) {
     setReplyText(selected?.editorReply || "");
   }, [selected]);
 
-  const autosave = useAutosave({
-    draft,
-    enabled: false,
-    resetKey: selectedId,
-    save: onSave,
-  });
+  const [replyStatus, setReplyStatus] = useState("");
+  const autosave = { status: replyStatus, setStatus: setReplyStatus };
 
   async function persistDraft(nextDraft) {
     setDraft(nextDraft);
@@ -980,20 +767,21 @@ function LettersAdmin({ letters, onSave }) {
       </aside>
 
       <section className="workspace-detail">
-        <header className="workspace-detail__header">
-          <div className="workspace-detail__heading">
-            <h1>{draft.name || "Anonymous"}</h1>
-            {draft.location ? <p>{draft.location}</p> : null}
-          </div>
-          <div className="workspace-detail__actions">
-            <button className="button-primary" type="button" onClick={() => replyRef.current?.focus()}>
-              Reply
-            </button>
+        <AdminHeader
+          title={draft.name || "Anonymous"}
+          meta={
+            <>
+              {draft.location ? <span>{draft.location}</span> : null}
+              {draft.createdAt ? <span>{formatDateTime(draft.createdAt)}</span> : null}
+              <span className={`adm-chip ${draft.status === "approved" ? "adm-chip--ok" : ""}`}>{draft.status || "pending"}</span>
+            </>
+          }
+          actions={
             <button className="button-secondary" type="button" onClick={handleArchive}>
               Archive
             </button>
-          </div>
-        </header>
+          }
+        />
 
         <div className="workspace-read-view">
           <article className="workspace-letter-body">
@@ -1045,21 +833,14 @@ function LettersAdmin({ letters, onSave }) {
               >
                 Deny
               </button>
-              <div className="workspace-moderation__status">
-                <span className={`workspace-badge workspace-badge--${draft.status || "pending"}`}>
-                  {draft.status || "pending"}
-                </span>
-              </div>
             </div>
-            <label className={`workspace-toggle ${draft.status === "approved" ? "" : "is-disabled"}`}>
-              <input
-                type="checkbox"
-                checked={Boolean(draft.featured)}
-                disabled={draft.status !== "approved"}
-                onChange={(event) => handleFeatureChange(event.target.checked)}
-              />
-              <span>Feature on letters page</span>
-            </label>
+            <Toggle
+              label="Feature on letters page"
+              hint={draft.status === "approved" ? "Shows in the featured letters section." : "Approve the letter first."}
+              checked={draft.featured}
+              disabled={draft.status !== "approved"}
+              onChange={handleFeatureChange}
+            />
           </section>
         </div>
       </section>
@@ -1068,311 +849,179 @@ function LettersAdmin({ letters, onSave }) {
 }
 function SimpleCollectionEditor({
   title,
-  subtitle,
   items,
   assets,
   onSave,
   onDelete,
   fields,
   itemLabel,
-  showSelector = true,
-  showHeader = true,
   createItem,
   createLabel,
   deleteLabel,
+  describeItem = (item) => item.name || item.label || item.sourcePath || item.id,
+  describeDetail,
 }) {
   const [selectedId, setSelectedId] = useState(items[0]?.id || "");
   const selected = items.find((entry) => entry.id === selectedId) || items[0];
-  const [draft, setDraft] = useState(selected);
+  const editor = useDraft(selected, onSave, selected?.id || "");
+  const draft = editor.draft;
 
   useEffect(() => {
-    if (!items.length) {
-      setSelectedId("");
-      return;
-    }
-
-    if (!items.some((entry) => entry.id === selectedId)) {
+    if (items.length && !items.some((entry) => entry.id === selectedId)) {
       setSelectedId(items[0].id);
     }
   }, [items, selectedId]);
 
-  useEffect(() => {
-    setDraft(selected);
-  }, [selected]);
-
-  const autosave = useAutosave({
-    draft,
-    enabled: Boolean(draft),
-    resetKey: selectedId,
-    save: onSave,
-  });
-
   async function handleCreate() {
-    if (!createItem) {
-      return;
-    }
-
+    if (!createItem || !confirmDiscard()) return;
     const nextItem = createItem();
-    setSelectedId(nextItem.id);
     await onSave(nextItem);
+    setSelectedId(nextItem.id);
   }
 
   async function handleDelete() {
-    if (!draft || !onDelete) {
-      return;
-    }
-
+    if (!draft || !onDelete) return;
+    // eslint-disable-next-line no-alert
+    if (!window.confirm(`Delete this ${itemLabel.toLowerCase()}?`)) return;
     const fallback = items.find((entry) => entry.id !== draft.id);
-    setSelectedId(fallback?.id || "");
     await onDelete(draft.id);
+    setSelectedId(fallback?.id || "");
+  }
+
+  function select(id) {
+    if (id === selectedId || !confirmDiscard()) return;
+    setSelectedId(id);
   }
 
   return (
-    <section className="editor-shell">
-      {showHeader ? (
-        <EditorHeader title={title} subtitle={subtitle} status={autosave.status} onSave={autosave.saveNow} />
-      ) : (
-        <div className="editor-card editor-card--full">
-          <h3>{title}</h3>
-          <p className="field-help">Status: {autosave.status}</p>
-        </div>
-      )}
-      {createItem ? (
-        <div className="page-surface__actions">
-          <button className="button-secondary" type="button" onClick={handleCreate}>
-            {createLabel || `Add ${itemLabel}`}
-          </button>
-          {draft && onDelete ? (
-            <button className="button-secondary" type="button" onClick={handleDelete}>
-              {deleteLabel || `Delete ${itemLabel}`}
+    <section className="adm-page">
+      <AdminHeader
+        title={title}
+        meta={<span>{items.length} total</span>}
+        actions={
+          createItem ? (
+            <button className="button-secondary" type="button" onClick={handleCreate}>
+              {createLabel || `Add ${itemLabel.toLowerCase()}`}
             </button>
+          ) : null
+        }
+      />
+      {!items.length ? (
+        <p className="adm-empty">No {title.toLowerCase()} yet.</p>
+      ) : (
+        <div className="adm-split">
+          <div className="adm-list">
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`adm-list__item ${item.id === selected?.id ? "is-active" : ""}`}
+                onClick={() => select(item.id)}
+              >
+                <strong>{describeItem(item)}</strong>
+                {describeDetail ? <span>{describeDetail(item)}</span> : null}
+              </button>
+            ))}
+          </div>
+          {draft ? (
+            <Card
+              title={describeItem(draft)}
+              actions={<SaveControls editor={editor} />}
+            >
+              {fields.map((field) =>
+                field.type === "checkbox" ? (
+                  <Toggle
+                    key={field.key}
+                    label={field.label}
+                    hint={field.hint}
+                    checked={draft[field.key]}
+                    onChange={(value) => editor.setDraft((current) => ({ ...current, [field.key]: value }))}
+                  />
+                ) : field.type === "select" ? (
+                  <label key={field.key} className="field">
+                    <span>{field.label}</span>
+                    <select
+                      value={String(draft[field.key] ?? "")}
+                      onChange={(event) => editor.setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
+                    >
+                      {field.options.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : field.type === "image" ? (
+                  <AssetField
+                    key={field.key}
+                    label={field.label}
+                    value={String(draft[field.key] ?? "")}
+                    assets={assets}
+                    onChange={(value) => editor.setDraft((current) => ({ ...current, [field.key]: value }))}
+                  />
+                ) : (
+                  <Field
+                    key={field.key}
+                    label={field.label}
+                    hint={field.hint}
+                    value={String(draft[field.key] ?? "")}
+                    multiline={field.multiline}
+                    onChange={(value) =>
+                      editor.setDraft((current) => ({
+                        ...current,
+                        [field.key]: field.numeric ? Number(value) || 0 : value,
+                      }))
+                    }
+                  />
+                )
+              )}
+              {onDelete ? (
+                <div className="adm-danger-row">
+                  <button className="button-danger" type="button" onClick={handleDelete}>
+                    {deleteLabel || `Delete ${itemLabel.toLowerCase()}`}
+                  </button>
+                </div>
+              ) : null}
+            </Card>
           ) : null}
         </div>
-      ) : null}
-      {showSelector ? (
-        <label className="control-row">
-          <span>{itemLabel}</span>
-          <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-            {items.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name || item.label || item.sourcePath}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      {!draft ? (
-        <div className="editor-card editor-card--full">
-          <p className="field-help">No {title.toLowerCase()} yet. Use the add button to create the first one.</p>
-        </div>
-      ) : null}
-      {draft ? (
-      <div className="editor-grid">
-        <div className="editor-card">
-          {fields.map((field) =>
-            field.type === "checkbox" ? (
-              <label key={field.key} className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={Boolean(draft[field.key])}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, [field.key]: event.target.checked }))
-                  }
-                />
-                <span>{field.label}</span>
-              </label>
-            ) : field.type === "image" ? (
-              <AssetField
-                key={field.key}
-                label={field.label}
-                value={String(draft[field.key] ?? "")}
-                assets={assets}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    [field.key]: value,
-                  }))
-                }
-              />
-            ) : (
-              <Field
-                key={field.key}
-                label={field.label}
-                value={String(draft[field.key] ?? "")}
-                multiline={field.multiline}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    [field.key]: field.numeric ? Number(value) || 0 : value,
-                  }))
-                }
-              />
-            )
-          )}
-        </div>
-      </div>
-      ) : null}
+      )}
     </section>
   );
 }
 
-const DEFAULT_READ_FUNNEL_SETTINGS = {
-  tipUrl: "",
-  howdyText: "Howdy.",
-  introHeading: "",
-  introBody: "",
-  introImage1: "",
-  introImage2: "",
-  creditLine: "",
-  chapterHeading: "Chapter One",
-  chapterSubtitle: "",
-  endHeading: "The story's not over.",
-  endBody: "",
-};
-
-function withSettingsDefaults(siteSettings) {
-  return {
-    ...siteSettings,
-    readFunnel: { ...DEFAULT_READ_FUNNEL_SETTINGS, ...(siteSettings.readFunnel || {}) },
-  };
-}
-
-function SettingsEditor({
-  siteSettings,
-  assets,
-  onSave,
-  title = "Settings",
-  subtitle = "",
-}) {
-  const [draft, setDraft] = useState(() => withSettingsDefaults(siteSettings));
-  const [navText, setNavText] = useState(JSON.stringify(siteSettings.nav, null, 2));
-
-  useEffect(() => {
-    setDraft(withSettingsDefaults(siteSettings));
-    setNavText(JSON.stringify(siteSettings.nav, null, 2));
-  }, [siteSettings]);
-
-  const autosave = useAutosave({ draft, enabled: true, resetKey: "settings", save: onSave });
+// Settings that the live site actually reads. (The old /read funnel copy,
+// announcement bar and navigation JSON are no longer used by any page, so
+// they're not shown; their stored values are left untouched.)
+function SettingsEditor({ siteSettings, assets, onSave }) {
+  const editor = useDraft(siteSettings, onSave, "settings");
+  const draft = editor.draft;
+  const setSplash = (field) => (value) =>
+    editor.setDraft((current) => ({ ...current, homeSplash: { ...current.homeSplash, [field]: value } }));
 
   return (
-    <section className="editor-shell">
-      <EditorHeader title={title} subtitle={subtitle} status={autosave.status} onSave={autosave.saveNow} />
-      <div className="editor-grid">
-        <div className="editor-card">
-          <Field label="Brand name" value={draft.brandName} onChange={(value) => setDraft((current) => ({ ...current, brandName: value }))} />
-          <Field label="Site title suffix" value={draft.siteTitleSuffix} onChange={(value) => setDraft((current) => ({ ...current, siteTitleSuffix: value }))} />
-          <AssetField label="Default share image" value={draft.defaultOgImage} assets={assets} onChange={(value) => setDraft((current) => ({ ...current, defaultOgImage: value }))} />
-        </div>
-        <div className="editor-card">
-          <h3>Home splash</h3>
-          <AssetField label="Logo image" value={draft.homeSplash.logoUrl} assets={assets} onChange={(value) => setDraft((current) => ({ ...current, homeSplash: { ...current.homeSplash, logoUrl: value } }))} />
-          <Field label="Subtitle" value={draft.homeSplash.subtitle} onChange={(value) => setDraft((current) => ({ ...current, homeSplash: { ...current.homeSplash, subtitle: value } }))} />
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={draft.homeSplash.enabled}
-              onChange={(event) => setDraft((current) => ({ ...current, homeSplash: { ...current.homeSplash, enabled: event.target.checked } }))}
-            />
-            <span>Splash enabled</span>
-          </label>
-        </div>
-        <div className="editor-card">
-          <h3>Announcement</h3>
-          <Field label="Label" value={draft.announcement.label} onChange={(value) => setDraft((current) => ({ ...current, announcement: { ...current.announcement, label: value } }))} />
-          <Field label="CTA label" value={draft.announcement.ctaLabel} onChange={(value) => setDraft((current) => ({ ...current, announcement: { ...current.announcement, ctaLabel: value } }))} />
-          <Field label="CTA URL" value={draft.announcement.ctaUrl} onChange={(value) => setDraft((current) => ({ ...current, announcement: { ...current.announcement, ctaUrl: value } }))} />
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={draft.announcement.enabled}
-              onChange={(event) => setDraft((current) => ({ ...current, announcement: { ...current.announcement, enabled: event.target.checked } }))}
-            />
-            <span>Announcement enabled</span>
-          </label>
-        </div>
-        <div className="editor-card">
-          <h3>Read funnel (/read) &mdash; top</h3>
+    <section className="adm-page">
+      <AdminHeader title="Settings" actions={<SaveControls editor={editor} />} />
+      <div className="adm-grid-2 adm-grid-2--cards">
+        <Card title="Site">
+          <Field label="Brand name" value={draft.brandName || ""} onChange={(value) => editor.setDraft((c) => ({ ...c, brandName: value }))} />
           <Field
-            label="Howdy text"
-            value={draft.readFunnel.howdyText}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, howdyText: value } }))}
-          />
-          <Field
-            label="Intro heading"
-            value={draft.readFunnel.introHeading}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, introHeading: value } }))}
-          />
-          <Field
-            label="Intro body"
-            multiline
-            value={draft.readFunnel.introBody}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, introBody: value } }))}
+            label="Browser tab suffix"
+            hint="Added after each page title, e.g. “Shop – Renowned”."
+            value={draft.siteTitleSuffix || ""}
+            onChange={(value) => editor.setDraft((c) => ({ ...c, siteTitleSuffix: value }))}
           />
           <AssetField
-            label="Intro photo (upper-left)"
-            value={draft.readFunnel.introImage1}
+            label="Default share image"
+            value={draft.defaultOgImage || ""}
             assets={assets}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, introImage1: value } }))}
+            filter="image"
+            onChange={(value) => editor.setDraft((c) => ({ ...c, defaultOgImage: value }))}
           />
-          <AssetField
-            label="Intro photo (lower-right)"
-            value={draft.readFunnel.introImage2}
-            assets={assets}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, introImage2: value } }))}
-          />
-          <Field
-            label="Artist/colorist credit line"
-            multiline
-            value={draft.readFunnel.creditLine}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, creditLine: value } }))}
-          />
-        </div>
-        <div className="editor-card">
-          <h3>Read funnel (/read) &mdash; reader &amp; CTA</h3>
-          <Field
-            label="Chapter heading"
-            value={draft.readFunnel.chapterHeading}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, chapterHeading: value } }))}
-          />
-          <Field
-            label="Chapter subtitle"
-            value={draft.readFunnel.chapterSubtitle}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, chapterSubtitle: value } }))}
-          />
-          <Field
-            label="End heading"
-            value={draft.readFunnel.endHeading}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, endHeading: value } }))}
-          />
-          <Field
-            label="Funding paragraph"
-            multiline
-            value={draft.readFunnel.endBody}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, endBody: value } }))}
-          />
-          <Field
-            label="Tip URL (Buy Me a Coffee, Stripe Payment Link, etc.)"
-            value={draft.readFunnel.tipUrl}
-            onChange={(value) => setDraft((current) => ({ ...current, readFunnel: { ...current.readFunnel, tipUrl: value } }))}
-          />
-        </div>
-        <div className="editor-card editor-card--full">
-          <h3>Navigation JSON</h3>
-          <textarea
-            rows={8}
-            value={navText}
-            onChange={(event) => {
-              const value = event.target.value;
-              setNavText(value);
-              try {
-                setDraft((current) => ({ ...current, nav: JSON.parse(value) }));
-                autosave.setStatus("Saving...");
-              } catch {
-                autosave.setStatus("Invalid JSON");
-              }
-            }}
-          />
-        </div>
+        </Card>
+        <Card title="Home splash" hint="The intro animation shown once to first-time visitors on the homepage.">
+          <Toggle label="Show splash" checked={draft.homeSplash?.enabled} onChange={setSplash("enabled")} />
+          <AssetField label="Logo" value={draft.homeSplash?.logoUrl || ""} assets={assets} filter="image" onChange={setSplash("logoUrl")} />
+          <Field label="Tagline" value={draft.homeSplash?.subtitle || ""} onChange={setSplash("subtitle")} />
+        </Card>
       </div>
     </section>
   );
@@ -1701,8 +1350,8 @@ function AssetsEditor({
   }
 
   return (
-    <section className="editor-shell">
-      <EditorHeader title="Assets" subtitle="" status="Library" onSave={() => {}} />
+    <section className="adm-page">
+      <AdminHeader title="Assets" meta={<span>{assets.length} files · uploads save immediately</span>} />
       <section className="asset-upload-stage">
         <label
           className={`upload-dropzone ${dragActive ? "is-dragging" : ""}`}
@@ -1978,7 +1627,7 @@ function PageWorkspace({
               key={entry.id}
               className={`workspace-list__item workspace-list__item--page ${entry.id === selectedEntry.id ? "is-active" : ""}`}
               type="button"
-              onClick={() => setSelectedEntryId(entry.id)}
+              onClick={() => entry.id !== selectedEntry.id && confirmDiscard() && setSelectedEntryId(entry.id)}
             >
               <strong>{entry.title}</strong>
               <span>{entry.subtitle}</span>
@@ -2090,20 +1739,34 @@ function OrdersAdmin({ assets = [] }) {
     })),
   ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-  if (!rows.length) return <div className="admin-empty-state">No orders or share links yet.</div>;
+  if (!rows.length) {
+    return (
+      <div className="adm-page">
+        <AdminHeader title="Orders" />
+        <p className="adm-empty">No orders or share links yet.</p>
+        <AccordionSection title="Share links" summary="Upload a PDF and send someone a private link">
+          <ShareLinksAdmin assets={assets} />
+        </AccordionSection>
+      </div>
+    );
+  }
 
   return (
-    <div className="admin-orders">
-      <div className="admin-workspace-header">
-        <h2>Orders</h2>
-        <p className="field-help">
-          {orders.length} order{orders.length !== 1 ? "s" : ""} · {shareLinks.length} share link{shareLinks.length !== 1 ? "s" : ""}
-        </p>
-        <button type="button" className="button-secondary button-compact" onClick={load}>
-          Refresh
-        </button>
-      </div>
-      <table className="orders-table">
+    <div className="adm-page">
+      <AdminHeader
+        title="Orders"
+        meta={
+          <span>
+            {orders.length} order{orders.length !== 1 ? "s" : ""} · {shareLinks.length} share link{shareLinks.length !== 1 ? "s" : ""}
+          </span>
+        }
+        actions={
+          <button type="button" className="button-secondary" onClick={load}>
+            Refresh
+          </button>
+        }
+      />
+      <div className="adm-table-wrap"><table className="orders-table">
         <thead>
           <tr>
             <th>Date</th>
@@ -2153,8 +1816,8 @@ function OrdersAdmin({ assets = [] }) {
             </tr>
           ))}
         </tbody>
-      </table>
-      <AccordionSection title="Manage Share Links" summary="Upload a new PDF, or edit/delete existing links">
+      </table></div>
+      <AccordionSection title="Share links"  summary="Upload a new PDF, or edit/delete existing links">
         <ShareLinksAdmin assets={assets} />
       </AccordionSection>
     </div>
@@ -2192,10 +1855,8 @@ function DashboardAdmin() {
   if (!stats) return <div className="admin-empty-state">Loading dashboard…</div>;
 
   return (
-    <div className="admin-orders">
-      <div className="admin-workspace-header">
-        <h2>Dashboard</h2>
-      </div>
+    <div className="adm-page">
+      <AdminHeader title="Dashboard" />
 
       <div className="dashboard-stat-grid">
         <div className="dashboard-stat-card">
@@ -2216,7 +1877,7 @@ function DashboardAdmin() {
       <section className="dashboard-section">
         <h3>Units sold by issue</h3>
         {stats.unitsByIssue.length ? (
-          <table className="orders-table">
+          <div className="adm-table-wrap"><table className="orders-table">
             <thead><tr><th>Issue</th><th>Units</th></tr></thead>
             <tbody>
               {stats.unitsByIssue.map((row) => (
@@ -2226,7 +1887,7 @@ function DashboardAdmin() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : (
           <p className="admin-empty-state">No sales yet.</p>
         )}
@@ -2235,7 +1896,7 @@ function DashboardAdmin() {
       <section className="dashboard-section">
         <h3>Physical orders needing action</h3>
         {stats.physicalPending.length ? (
-          <table className="orders-table">
+          <div className="adm-table-wrap"><table className="orders-table">
             <thead>
               <tr>
                 <th>Date</th>
@@ -2271,7 +1932,7 @@ function DashboardAdmin() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : (
           <p className="admin-empty-state">Nothing pending — all physical orders shipped.</p>
         )}
@@ -2291,13 +1952,8 @@ function CustomerDetail({ email, onBack }) {
   }, [email]);
 
   return (
-    <div className="admin-orders">
-      <div className="admin-workspace-header">
-        <button type="button" className="shop-workspace__back" onClick={onBack}>
-          ← Back to customers
-        </button>
-        <h2>{email}</h2>
-      </div>
+    <div className="adm-page">
+      <AdminHeader title={email} back={{ label: "Customers", onClick: onBack }} />
       {error ? <p className="status-line status-line--error">{error}</p> : null}
       {!detail ? (
         <p className="admin-empty-state">Loading…</p>
@@ -2317,7 +1973,7 @@ function CustomerDetail({ email, onBack }) {
           </section>
           <section className="dashboard-section">
             <h3>Order history</h3>
-            <table className="orders-table">
+            <div className="adm-table-wrap"><table className="orders-table">
               <thead><tr><th>Date</th><th>Items</th></tr></thead>
               <tbody>
                 {detail.orders.map((order) => (
@@ -2333,7 +1989,7 @@ function CustomerDetail({ email, onBack }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </section>
         </>
       )}
@@ -2359,15 +2015,19 @@ function CustomersAdmin() {
     return <CustomerDetail email={selectedEmail} onBack={() => setSelectedEmail("")} />;
   }
 
-  if (!customers.length) return <div className="admin-empty-state">No customers yet.</div>;
+  if (!customers.length) {
+    return (
+      <div className="adm-page">
+        <AdminHeader title="Customers" />
+        <p className="adm-empty">No customers yet.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="admin-orders">
-      <div className="admin-workspace-header">
-        <h2>Customers</h2>
-        <p className="field-help">{customers.length} customer{customers.length !== 1 ? "s" : ""}</p>
-      </div>
-      <table className="orders-table">
+    <div className="adm-page">
+      <AdminHeader title="Customers" meta={<span>{customers.length} customer{customers.length !== 1 ? "s" : ""} · click one for their orders</span>} />
+      <div className="adm-table-wrap"><table className="orders-table">
         <thead>
           <tr>
             <th>Email</th>
@@ -2390,7 +2050,7 @@ function CustomersAdmin() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
@@ -2398,20 +2058,55 @@ function CustomersAdmin() {
 // Email captures: reader soft-email-gate (Phase 3, tied to an issue) and the
 // site-wide footer capture (Phase "Brand pages", no issue), newest first.
 // View + delete only — leads come from visitors, not admin-authored records.
+const LEAD_SOURCE_LABELS = {
+  footer: "Site footer",
+  "read-funnel": "/read",
+};
+
+function downloadLeadsCsv(leads, issues) {
+  const escape = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const rows = [
+    ["email", "source", "issue", "date"],
+    ...leads.map((lead) => [
+      lead.email,
+      LEAD_SOURCE_LABELS[lead.source] || lead.source || "Issue reader",
+      issues.find((entry) => entry.slug === lead.issueSlug)?.title || lead.issueSlug || "",
+      lead.createdAt,
+    ]),
+  ];
+  const blob = new Blob([rows.map((row) => row.map(escape).join(",")).join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `renowned-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function LeadsAdmin({ leads, issues, onDelete }) {
   const sorted = [...leads].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   if (!sorted.length) {
-    return <div className="admin-empty-state">No leads captured yet.</div>;
+    return (
+      <div className="adm-page">
+        <AdminHeader title="Leads" />
+        <p className="adm-empty">No emails captured yet.</p>
+      </div>
+    );
   }
 
   return (
-    <div className="admin-orders">
-      <div className="admin-workspace-header">
-        <h2>Leads</h2>
-        <p className="field-help">{sorted.length} lead{sorted.length !== 1 ? "s" : ""}</p>
-      </div>
-      <table className="orders-table">
+    <div className="adm-page">
+      <AdminHeader
+        title="Leads"
+        meta={<span>{sorted.length} email{sorted.length !== 1 ? "s" : ""} · people who signed up for new-issue announcements</span>}
+        actions={
+          <button type="button" className="button-secondary" onClick={() => downloadLeadsCsv(sorted, issues)}>
+            Export CSV
+          </button>
+        }
+      />
+      <div className="adm-table-wrap"><table className="orders-table">
         <thead>
           <tr>
             <th>Date</th>
@@ -2433,10 +2128,17 @@ function LeadsAdmin({ leads, issues, onDelete }) {
               <tr key={lead.id}>
                 <td className="orders-table__date">{date}</td>
                 <td className="orders-table__email">{lead.email}</td>
-                <td>{lead.source === "footer" ? "Footer" : "Reader gate"}</td>
+                <td>{LEAD_SOURCE_LABELS[lead.source] || "Issue reader"}</td>
                 <td>{issue?.title || lead.issueSlug || "—"}</td>
                 <td>
-                  <button type="button" className="button-secondary" onClick={() => onDelete(lead.id)}>
+                  <button
+                    type="button"
+                    className="button-danger"
+                    onClick={() => {
+                      // eslint-disable-next-line no-alert
+                      if (window.confirm(`Delete ${lead.email}?`)) onDelete(lead.id);
+                    }}
+                  >
                     Delete
                   </button>
                 </td>
@@ -2444,27 +2146,22 @@ function LeadsAdmin({ leads, issues, onDelete }) {
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
 
-function BundleEditor({ bundle, issues, assets, onSave, onCreatePrice }) {
-  const [draft, setDraft] = useState(bundle);
+function BundleEditor({ bundle, issues, assets, onSave, onCreatePrice, onBack }) {
+  const editor = useDraft(bundle, onSave, bundle?.id);
+  const draft = editor.draft;
   const [amountInput, setAmountInput] = useState("");
-  const [saveStatus, setSaveStatus] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
+  const [priceStatus, setPriceStatus] = useState("");
   const [isCreatingPrice, setIsCreatingPrice] = useState(false);
-
-  useEffect(() => {
-    setDraft(bundle);
-    setSaveStatus("");
-  }, [bundle?.id]);
 
   if (!draft) return null;
 
   function toggleIssue(issueId, checked) {
-    setDraft((d) => ({
+    editor.setDraft((d) => ({
       ...d,
       includedIssueIds: checked
         ? [...(d.includedIssueIds || []), issueId]
@@ -2474,96 +2171,98 @@ function BundleEditor({ bundle, issues, assets, onSave, onCreatePrice }) {
 
   async function handleCreatePrice() {
     const dollars = Number(amountInput);
-    if (!Number.isFinite(dollars) || dollars <= 0) return;
+    if (!Number.isFinite(dollars) || dollars <= 0) {
+      setPriceStatus("Enter an amount in dollars first.");
+      return;
+    }
     setIsCreatingPrice(true);
+    setPriceStatus("Creating price in Stripe…");
     try {
       const { priceId } = await onCreatePrice(Math.round(dollars * 100));
-      setDraft((d) => ({ ...d, digitalPriceId: priceId }));
+      editor.setDraft((d) => ({ ...d, digitalPriceId: priceId }));
+      setAmountInput("");
+      setPriceStatus("Price created. Save to use it.");
     } catch (err) {
-      setSaveStatus(err.message || "Failed to create Stripe price.");
+      setPriceStatus(err.message || "Couldn't create the Stripe price.");
     } finally {
       setIsCreatingPrice(false);
     }
   }
 
-  async function save() {
-    if (isSaving) return;
-    setIsSaving(true);
-    setSaveStatus("Saving…");
-    try {
-      await onSave(draft);
-      setSaveStatus("Saved.");
-    } catch (err) {
-      setSaveStatus(err.message || "Save failed.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
   return (
-    <div className="editor-card">
-      <h3 className="editor-card__label">Bundle</h3>
-      <div className="delivery-form-grid">
-        <Field label="Title" value={draft.title || ""} onChange={(v) => setDraft((d) => ({ ...d, title: v }))} />
-      </div>
-
-      <AssetField
-        label="Cover image (used on shop cards where no issue cover applies)"
-        value={draft.coverImage || ""}
-        assets={assets}
-        filter="image"
-        onChange={(v) => setDraft((d) => ({ ...d, coverImage: v }))}
+    <section className="adm-page">
+      <AdminHeader
+        sticky
+        back={{ label: "Products", onClick: onBack }}
+        title={draft.title || "Bundle"}
+        meta={<span className="adm-chip adm-chip--accent">Bundle</span>}
+        actions={<SaveControls editor={editor} />}
       />
-
-      <h3 className="editor-card__label" style={{ marginTop: "16px" }}>
-        Included issues
-      </h3>
-      {issues.map((issue) => (
-        <label key={issue.id} className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={(draft.includedIssueIds || []).includes(issue.id)}
-            onChange={(e) => toggleIssue(issue.id, e.target.checked)}
-          />
-          <span>{issue.title}</span>
-        </label>
-      ))}
-
-      <h3 className="editor-card__label" style={{ marginTop: "16px" }}>
-        Price
-      </h3>
-      <p className="editor-card__hint">
-        Price is pulled live from Stripe —{" "}
-        {draft.digitalPriceId ? draft.digitalPrice || "not found in Stripe" : "create or set a Price ID"}.
-      </p>
-      <div className="delivery-form-grid">
-        <Field
-          label="Stripe Price ID"
-          value={draft.digitalPriceId || ""}
-          onChange={(v) => setDraft((d) => ({ ...d, digitalPriceId: v }))}
-        />
+      <div className="adm-editor">
+        <div className="adm-editor__main">
+          <Card title="Details">
+            <Field label="Title" value={draft.title || ""} onChange={(v) => editor.setDraft((d) => ({ ...d, title: v }))} />
+            <AssetField
+              label="Cover image"
+              value={draft.coverImage || ""}
+              assets={assets}
+              filter="image"
+              onChange={(v) => editor.setDraft((d) => ({ ...d, coverImage: v }))}
+            />
+          </Card>
+          <Card title="Included issues" hint="Buying the bundle unlocks each of these.">
+            {issues.map((issue) => (
+              <Toggle
+                key={issue.id}
+                label={issue.title}
+                checked={(draft.includedIssueIds || []).includes(issue.id)}
+                onChange={(checked) => toggleIssue(issue.id, checked)}
+              />
+            ))}
+          </Card>
+        </div>
+        <aside className="adm-editor__side">
+          <Card
+            title="Price"
+            hint={
+              draft.digitalPriceId
+                ? draft.digitalPrice
+                  ? `Live price: ${draft.digitalPrice}`
+                  : "This Price ID wasn't found in Stripe."
+                : "Create a price below or paste an existing Price ID."
+            }
+          >
+            <Field
+              label="Stripe Price ID"
+              placeholder="price_…"
+              value={draft.digitalPriceId || ""}
+              onChange={(v) => editor.setDraft((d) => ({ ...d, digitalPriceId: v }))}
+            />
+            <div className="adm-inline">
+              <Field label="New price ($)" type="number" placeholder="15" value={amountInput} onChange={setAmountInput} />
+              <button type="button" className="button-secondary" onClick={handleCreatePrice} disabled={isCreatingPrice}>
+                {isCreatingPrice ? "Creating…" : "Create in Stripe"}
+              </button>
+            </div>
+            {priceStatus ? <p className="adm-hint">{priceStatus}</p> : null}
+            <SaleFields sale={draft.digitalSale} onChange={(next) => editor.setDraft((d) => ({ ...d, digitalSale: next }))} />
+          </Card>
+        </aside>
       </div>
-      <div className="delivery-form-grid" style={{ marginTop: "8px" }}>
-        <Field label="Create price: amount ($)" value={amountInput} onChange={setAmountInput} />
-      </div>
-      <button
-        type="button"
-        className="button-secondary"
-        onClick={handleCreatePrice}
-        disabled={isCreatingPrice}
-        style={{ marginTop: "8px" }}
-      >
-        {isCreatingPrice ? "Creating…" : "Create Stripe Price"}
+    </section>
+  );
+}
+
+function ProductRow({ title, image, chips, onOpen, star }) {
+  return (
+    <div className="adm-product">
+      {star}
+      <button type="button" className="adm-product__main" onClick={onOpen}>
+        <span className="adm-product__thumb">{image ? <img src={image} alt="" loading="lazy" /> : null}</span>
+        <span className="adm-product__title">{title}</span>
+        <span className="adm-product__chips">{chips}</span>
+        <span className="adm-product__arrow" aria-hidden="true">→</span>
       </button>
-
-      <SaleFields sale={draft.digitalSale} onChange={(next) => setDraft((d) => ({ ...d, digitalSale: next }))} />
-
-      <div className="workspace-detail__actions" style={{ marginTop: "16px" }}>
-        {saveStatus && <span className="status-line">{saveStatus}</span>}
-        <button type="button" className="button-primary" onClick={save} disabled={isSaving}>
-          Save
-        </button>
-      </div>
     </div>
   );
 }
@@ -2573,6 +2272,10 @@ function IssuesWorkspace({ issues, assets, bundle, onSaveIssue, onSaveBundle, on
   const [selectedId, setSelectedId] = useState(null);
   const [flagshipStatus, setFlagshipStatus] = useState("");
   const selected = sorted.find((i) => i.id === selectedId);
+
+  function close() {
+    if (confirmDiscard()) setSelectedId(null);
+  }
 
   // Only one issue may be flagship at a time: pin the clicked issue, then
   // unpin whichever issue previously held it (each a separate PUT, since the
@@ -2592,62 +2295,122 @@ function IssuesWorkspace({ issues, assets, bundle, onSaveIssue, onSaveBundle, on
     }
   }
 
+  if (selectedId === "bundle" && bundle) {
+    return (
+      <BundleEditor
+        bundle={bundle}
+        issues={sorted}
+        assets={assets}
+        onSave={onSaveBundle}
+        onCreatePrice={onCreateBundlePrice}
+        onBack={close}
+      />
+    );
+  }
+
   if (selected) {
     return (
-      <div className="shop-workspace">
-        <button type="button" className="shop-workspace__back" onClick={() => setSelectedId(null)}>
-          ← Back to products
-        </button>
-        <IssueEditor
-          key={selected.id}
-          issues={[selected]}
-          assets={assets}
-          onSave={onSaveIssue}
-          onAdminData={onAdminData}
-        />
-      </div>
+      <IssueEditor
+        key={selected.id}
+        issue={selected}
+        assets={assets}
+        onSave={onSaveIssue}
+        onAdminData={onAdminData}
+        onBack={close}
+      />
     );
   }
 
   return (
-    <div className="shop-workspace">
-      <header className="shop-workspace__header">
-        <h1>Products</h1>
-        <p>
-          Click a product to edit its shop settings, pricing, and digital PDF. Star an issue to feature its art
-          as the homepage background.
-          {flagshipStatus ? <span className="status-line" style={{ marginLeft: "8px" }}>{flagshipStatus}</span> : null}
-        </p>
-      </header>
-      <BundleEditor bundle={bundle} issues={sorted} assets={assets} onSave={onSaveBundle} onCreatePrice={onCreateBundlePrice} />
-      <div className="shop-product-list">
+    <section className="adm-page">
+      <AdminHeader
+        title="Products"
+        meta={<span>{flagshipStatus || "★ marks the issue whose art is the homepage background."}</span>}
+      />
+      <div className="adm-products">
+        {bundle ? (
+          <ProductRow
+            title={bundle.title || "Bundle"}
+            image={bundle.coverImage}
+            onOpen={() => setSelectedId("bundle")}
+            star={<span className="adm-product__star is-placeholder" aria-hidden="true" />}
+            chips={
+              <>
+                <span className="adm-chip adm-chip--accent">Bundle</span>
+                <span className="adm-chip">{(bundle.includedIssueIds || []).length} issues</span>
+                {bundle.digitalPrice ? <span className="adm-chip">{bundle.digitalPrice}</span> : null}
+              </>
+            }
+          />
+        ) : null}
         {sorted.map((issue) => (
-          <div key={issue.id} className="shop-product-row">
-            <button
-              type="button"
-              className={`shop-product-row__flagship ${issue.isFlagship ? "is-active" : ""}`}
-              onClick={() => handleSetFlagship(issue)}
-              aria-pressed={Boolean(issue.isFlagship)}
-              title={issue.isFlagship ? "Featured as homepage background" : "Set as homepage background"}
-            >
-              ★
-            </button>
-            <button
-              type="button"
-              className="shop-product-row__main"
-              onClick={() => setSelectedId(issue.id)}
-            >
-              <span className="shop-product-row__title">{issue.title}</span>
-              <span className={`shop-product-row__badge ${issue.shop?.listedInShop ? "shop-product-row__badge--listed" : ""}`}>
-                {issue.shop?.listedInShop ? "Listed" : "Unlisted"}
-              </span>
-              <span className="shop-product-row__arrow">→</span>
-            </button>
-          </div>
+          <ProductRow
+            key={issue.id}
+            title={issue.title}
+            image={issue.coverImage}
+            onOpen={() => setSelectedId(issue.id)}
+            star={
+              <button
+                type="button"
+                className={`adm-product__star ${issue.isFlagship ? "is-active" : ""}`}
+                onClick={() => handleSetFlagship(issue)}
+                aria-pressed={Boolean(issue.isFlagship)}
+                title={issue.isFlagship ? "Homepage background" : "Use as homepage background"}
+              >
+                ★
+              </button>
+            }
+            chips={
+              <>
+                {issue.status !== "published" ? <span className="adm-chip">Draft</span> : null}
+                <span className={`adm-chip ${issue.shop?.listedInShop ? "adm-chip--ok" : ""}`}>
+                  {issue.shop?.listedInShop ? "In shop" : "Not in shop"}
+                </span>
+                {issue.isFree ? <span className="adm-chip adm-chip--accent">Free</span> : null}
+                {issue.shop?.digitalPrice ? <span className="adm-chip">{issue.shop.digitalPrice}</span> : null}
+              </>
+            }
+          />
         ))}
       </div>
-    </div>
+    </section>
   );
+}
+
+const ADMIN_NAV = [
+  { key: "dashboard", label: "Dashboard" },
+  { key: "orders", label: "Orders" },
+  { key: "products", label: "Products" },
+  {
+    key: "audience",
+    label: "Audience",
+    subTabs: [
+      ["customers", "Customers"],
+      ["leads", "Leads"],
+      ["funnel", "/read funnel"],
+    ],
+  },
+  {
+    key: "content",
+    label: "Content",
+    subTabs: [
+      ["pages", "Pages"],
+      ["letters", "Letters"],
+      ["assets", "Assets"],
+      ["redirects", "Redirects"],
+    ],
+  },
+  { key: "delivery", label: "Backer delivery" },
+  { key: "settings", label: "Settings" },
+];
+
+// Keeps the open section in the URL (#content/letters) so a refresh or a
+// shared link lands in the same place.
+function readAdminHash() {
+  const [groupKey, subKey] = window.location.hash.replace(/^#/, "").split("/");
+  const group = ADMIN_NAV.find((entry) => entry.key === groupKey) || ADMIN_NAV[0];
+  const sub = group.subTabs?.some(([key]) => key === subKey) ? subKey : group.subTabs?.[0][0] || "";
+  return [group.key, sub];
 }
 
 export default function AdminPage({ refreshBootstrap, session, refreshSession }) {
@@ -2655,8 +2418,9 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
   const [loginError, setLoginError] = useState("");
   const [adminData, setAdminData] = useState(null);
   const [adminError, setAdminError] = useState("");
-  const [activeGroup, setActiveGroup] = useState("dashboard");
-  const [activeSubTab, setActiveSubTab] = useState("orders");
+  const [initialGroup, initialSub] = readAdminHash();
+  const [activeGroup, setActiveGroup] = useState(initialGroup);
+  const [activeSubTab, setActiveSubTab] = useState(initialSub);
 
   usePageSeo({
     seo: {
@@ -2710,13 +2474,24 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
 
   if (!session.authenticated) {
     return (
-      <main className="admin-auth">
+      <main className="admin-auth adm">
         <div className="admin-auth__card">
-          <h1>Admin Login</h1>
-          <form onSubmit={handleLogin}>
-            <Field label="Username" value={loginState.username} onChange={(value) => setLoginState((current) => ({ ...current, username: value }))} />
-            <Field label="Password" value={loginState.password} onChange={(value) => setLoginState((current) => ({ ...current, password: value }))} />
-            <button className="button-primary" type="submit">Login</button>
+          <h1>Renowned admin</h1>
+          <form onSubmit={handleLogin} className="adm-stack">
+            <Field
+              label="Username"
+              autoComplete="username"
+              value={loginState.username}
+              onChange={(value) => setLoginState((current) => ({ ...current, username: value }))}
+            />
+            <Field
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={loginState.password}
+              onChange={(value) => setLoginState((current) => ({ ...current, password: value }))}
+            />
+            <button className="button-primary" type="submit">Log in</button>
             {loginError ? <p className="status-line status-line--error">{loginError}</p> : null}
           </form>
         </div>
@@ -2725,78 +2500,57 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
   }
 
   if (!adminData) {
-    return <div className="state-shell">{adminError || "Loading admin..."}</div>;
+    return <div className="state-shell">{adminError || "Loading admin…"}</div>;
   }
 
-  const navGroups = [
-    { key: "dashboard", label: "Dashboard" },
-    {
-      key: "orders",
-      label: "Orders",
-      subTabs: [
-        ["orders", "Orders"],
-        ["delivery", "Delivery"],
-      ],
-    },
-    { key: "products", label: "Products" },
-    { key: "funnel", label: "Funnel" },
-    {
-      key: "customers",
-      label: "Customers",
-      subTabs: [
-        ["customers", "Customers"],
-        ["leads", "Leads"],
-      ],
-    },
-    {
-      key: "content",
-      label: "Content",
-      subTabs: [
-        ["pages", "Pages"],
-        ["letters", "Letters"],
-        ["assets", "Assets"],
-        ["redirects", "Redirects"],
-      ],
-    },
-    { key: "settings", label: "Settings" },
-  ];
+  const activeGroupConfig = ADMIN_NAV.find((group) => group.key === activeGroup) || ADMIN_NAV[0];
 
-  const activeGroupConfig = navGroups.find((group) => group.key === activeGroup);
-
-  function selectGroup(group) {
+  function go(groupKey, subKey) {
+    const group = ADMIN_NAV.find((entry) => entry.key === groupKey) || ADMIN_NAV[0];
+    const sub = subKey || (group.subTabs ? group.subTabs[0][0] : "");
+    if (group.key === activeGroup && sub === activeSubTab) return;
+    if (!confirmDiscard()) return;
     setActiveGroup(group.key);
-    setActiveSubTab(group.subTabs ? group.subTabs[0][0] : "");
+    setActiveSubTab(sub);
+    window.history.replaceState(null, "", `#${sub && sub !== group.key ? `${group.key}/${sub}` : group.key}`);
+    window.scrollTo(0, 0);
   }
 
   return (
-    <main className="admin-shell">
-        <aside className="admin-sidebar">
-          <Link className="brand-mark brand-mark--sidebar" to="/" aria-label="Back to site">
-            ←
-          </Link>
-        <nav className="admin-sidebar__nav" aria-label="Primary">
-          {navGroups.map((group) => (
+    <main className="admin-shell adm">
+      <aside className="adm-side">
+        <div className="adm-side__brand">
+          <Link to="/" title="View site">Renowned</Link>
+          <span>Admin</span>
+        </div>
+        <nav className="adm-side__nav" aria-label="Admin sections">
+          {ADMIN_NAV.map((group) => (
             <button
               key={group.key}
-              className={`admin-tab ${activeGroup === group.key ? "is-active" : ""}`}
-              onClick={() => selectGroup(group)}
+              className={`adm-side__link ${activeGroup === group.key ? "is-active" : ""}`}
+              aria-current={activeGroup === group.key ? "page" : undefined}
+              onClick={() => go(group.key)}
               type="button"
             >
               {group.label}
             </button>
           ))}
         </nav>
-        <button className="admin-tab admin-tab--ghost" onClick={handleLogout} type="button">Logout</button>
+        <div className="adm-side__foot">
+          <a href="/" target="_blank" rel="noreferrer">View site ↗</a>
+          <button type="button" onClick={handleLogout}>Log out</button>
+        </div>
       </aside>
-      <section className="admin-main">
+      <section className="adm-main">
         {activeGroupConfig?.subTabs ? (
-          <nav className="admin-subnav" aria-label="Secondary">
+          <nav className="adm-tabs" aria-label={`${activeGroupConfig.label} sections`}>
             {activeGroupConfig.subTabs.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
-                className={`admin-subnav__pill ${activeSubTab === key ? "is-active" : ""}`}
-                onClick={() => setActiveSubTab(key)}
+                className={`adm-tabs__tab ${activeSubTab === key ? "is-active" : ""}`}
+                aria-current={activeSubTab === key ? "page" : undefined}
+                onClick={() => go(activeGroupConfig.key, key)}
               >
                 {label}
               </button>
@@ -2805,10 +2559,15 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
         ) : null}
 
         {activeGroup === "dashboard" ? <DashboardAdmin /> : null}
-        {activeGroup === "funnel" ? <FunnelAdmin /> : null}
+        {activeGroup === "audience" && activeSubTab === "funnel" ? <FunnelAdmin /> : null}
 
-        {activeGroup === "orders" && activeSubTab === "orders" ? <OrdersAdmin assets={adminData.assets || []} /> : null}
-        {activeGroup === "orders" && activeSubTab === "delivery" ? <DeliveryAdmin /> : null}
+        {activeGroup === "orders" ? <OrdersAdmin assets={adminData.assets || []} /> : null}
+        {activeGroup === "delivery" ? (
+          <div className="adm-page">
+            <AdminHeader title="Backer delivery" meta={<span>Campaigns for sending backers their digital rewards.</span>} />
+            <DeliveryAdmin />
+          </div>
+        ) : null}
 
         {activeGroup === "products" ? (
           <IssuesWorkspace
@@ -2822,8 +2581,8 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
           />
         ) : null}
 
-        {activeGroup === "customers" && activeSubTab === "customers" ? <CustomersAdmin /> : null}
-        {activeGroup === "customers" && activeSubTab === "leads" ? (
+        {activeGroup === "audience" && activeSubTab === "customers" ? <CustomersAdmin /> : null}
+        {activeGroup === "audience" && activeSubTab === "leads" ? (
           <LeadsAdmin
             leads={adminData.leads || []}
             issues={adminData.issues || []}
@@ -2873,6 +2632,8 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
             onSave={async (redirect) => syncAfterSave(await api.saveRedirect(redirect))}
             onDelete={async (redirectId) => syncAfterSave(await api.deleteRedirect(redirectId))}
             itemLabel="Redirect"
+            describeItem={(item) => item.sourcePath}
+            describeDetail={(item) => `${item.active ? "" : "Off · "}${item.type} → ${item.destination}`}
             createItem={() => {
               const nextNumber = adminData.redirects.length + 1;
               return {
@@ -2886,10 +2647,18 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
             createLabel="Add redirect"
             deleteLabel="Delete redirect"
             fields={[
-              { key: "sourcePath", label: "Source path" },
-              { key: "destination", label: "Destination" },
-              { key: "type", label: "Redirect type" },
               { key: "active", label: "Active", type: "checkbox" },
+              { key: "sourcePath", label: "From path", hint: "A path on this site, e.g. /kickstarter" },
+              { key: "destination", label: "To", hint: "Any URL or site path." },
+              {
+                key: "type",
+                label: "Type",
+                type: "select",
+                options: [
+                  ["302", "Temporary (302)"],
+                  ["301", "Permanent (301)"],
+                ],
+              },
             ]}
           />
         ) : null}
@@ -2899,7 +2668,6 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
             siteSettings={adminData.siteSettings}
             assets={adminData.assets}
             onSave={async (siteSettings) => syncAfterSave(await api.saveSiteSettings(siteSettings))}
-            title="Settings"
           />
         ) : null}
       </section>
