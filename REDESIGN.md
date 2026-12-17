@@ -362,3 +362,38 @@ issue-specific in the data model and isn't being made so).
       src/components/PublicSite.jsx, src/components/CheckoutReturnPage.jsx,
       src/components/OrderDeliveryPage.jsx, src/components/SystemPage.jsx).
       Pushed directly to `main` (production).
+
+### `/read` — Instagram landing + free reader (rebuilt)
+Rebuilt from an approved artifact prototype. Replaces the old single-scroll
+`/read` at the same URL so existing Instagram links keep working.
+
+- [x] Three-slide swipe carousel (story / team / email offer) over one panning
+      parallax illustration, logo top-left, swipe arrow after 3s; team photos
+      switch the bio (2026-12-17, src/components/ReadFunnelPage.jsx +
+      src/redesign.css `.rf-*`). Verified on emulated iPhone, Pixel, iPad, desktop.
+- [x] Email gate that actually gates: `POST /api/read/unlock` records a lead
+      (`source: "read-funnel"`, deduped) and sets a signed httpOnly cookie;
+      `GET /api/read/:issue/pages[/:n/:size]` serve only with it (or to admins);
+      reader page keys are stripped from `/api/bootstrap` (2026-12-17, server.js
+      "Free reader" block). Verified: no cookie → 401, returning visitor gets
+      "Continue reading", bad email → 400.
+- [x] Mobile reader: native swipe paging, edge tap zones, double-tap/pinch zoom
+      with zoom-size swap, blur-up placeholders, resume, thumbnails, end screen
+      as last page, guided panel view (only when a page has panel boxes)
+      (2026-12-17, `Reader` in src/components/ReadFunnelPage.jsx). Verified in
+      emulation; pinch needs a real-phone check.
+- [x] Bundle CTA on the end screen opens Stripe Checkout for The Story So Far
+      via existing `/api/checkout` (2026-12-17). Verified locally up to the
+      "Payments are not configured" error; needs live Stripe keys to confirm.
+- [x] Admin "Free reader pages (/read)" uploader in the issue editor: browser
+      renders the PDF with pdf.js, server makes 1080/1800px WebP + blur stand-in
+      per page; issue saves preserve the pages (2026-12-17,
+      src/components/ReaderPagesCard.jsx + server.js). Verified with a 6-page
+      test PDF locally (runtime storage); S3 path not yet exercised.
+- [x] `/api/img/:assetId/:width` resized-WebP route, cached in storage, used for
+      /read's photos and covers (2026-12-17, server.js). Local path verified
+      (falls back to the original asset); S3 path not yet exercised.
+- [x] Funnel stats: added "Email offer" section and "Bundle checkout" CTA
+      (2026-12-17, src/lib/funnelStore.js + src/components/FunnelAdmin.jsx).
+- [ ] Panel box editor in admin (v2) — panel view ships dormant until boxes exist.
+- [ ] Final slide-2 copy from Jordan (hard-coded `COPY` in ReadFunnelPage.jsx).

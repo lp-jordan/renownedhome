@@ -99,6 +99,34 @@ async function uploadSingleAsset(file, options = {}) {
 }
 
 export const api = {
+  async uploadReaderPage(issueId, batchId, n, blob) {
+    const formData = new FormData();
+    formData.append("page", blob, `page-${n}.jpg`);
+    const response = await fetch(
+      `/api/admin/issues/${encodeURIComponent(issueId)}/reader-pages/${encodeURIComponent(batchId)}/${n}`,
+      { method: "POST", credentials: "include", body: formData }
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || `Page ${n} failed to upload.`);
+    }
+    return response.json();
+  },
+  saveReaderPages(issueId, payload) {
+    return request(`/api/admin/issues/${encodeURIComponent(issueId)}/reader-pages`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+  unlockReader(email, issueSlug) {
+    return request("/api/read/unlock", {
+      method: "POST",
+      body: JSON.stringify({ email, issueSlug }),
+    });
+  },
+  getReaderPages(issueId) {
+    return request(`/api/read/${encodeURIComponent(issueId)}/pages`);
+  },
   getBootstrap(forceRefresh = false) {
     const url = forceRefresh ? `/api/bootstrap?_=${Date.now()}` : "/api/bootstrap";
     return request(url);

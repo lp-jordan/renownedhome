@@ -1574,7 +1574,11 @@ function sanitizePublicData(data) {
   return {
     siteSettings: data.siteSettings,
     pages: data.pages,
-    issues: data.issues,
+    // Free-reader page keys stay private: /api/read/* serves them behind the email gate.
+    issues: data.issues.map(({ readerPages, ...issue }) => ({
+      ...issue,
+      readerPageCount: Array.isArray(readerPages) ? readerPages.length : 0,
+    })),
     bundle: data.bundle,
     teamMembers: [...data.teamMembers].sort((a, b) => a.sortOrder - b.sortOrder),
     socialLinks: [...data.socialLinks].sort((a, b) => a.sortOrder - b.sortOrder),
@@ -2890,6 +2894,275 @@ app.post("/api/public/leads", publicFormRateLimiter, async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------------------------------------------------------------------------
+ * Free reader (/read) — email-gated page images.
+ *
+ * Page images for a free issue live in private storage and are never listed in
+ * public data. Submitting an email on /read records a lead and sets a signed,
+ * httpOnly cookie; the page routes below only serve to a browser holding it
+ * (or an admin). Sharing the /read link therefore gets the recipient the same
+ * email form, not the pages.
+ * ------------------------------------------------------------------------- */
+
+const READER_COOKIE = "renowned_reader";
+const READER_COOKIE_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const READER_PAGE_SIZES = { std: 1080, hd: 1800 };
+const READER_MAX_PAGES = 200;
+const readerLocalDir = path.join(runtimeDir, "reader-pages");
+const readerSecret = crypto
+  .createHash("sha256")
+  .update(
+    `reader-gate:${
+      process.env.READER_COOKIE_SECRET || process.env.DATABASE_URL || process.env.ADMIN_PASSWORD_HASH || "local-dev"
+    }`
+  )
+  .digest();
+
+function signReaderToken(email) {
+  const body = Buffer.from(JSON.stringify({ e: email, x: Date.now() + READER_COOKIE_TTL_MS })).toString("base64url");
+  const sig = crypto.createHmac("sha256", readerSecret).update(body).digest("base64url");
+  return `${body}.${sig}`;
+}
+
+function readReaderEmail(req) {
+  const raw = String(req.cookies?.[READER_COOKIE] || "");
+  const [body, sig] = raw.split(".");
+  if (!body || !sig) {
+    return null;
+  }
+  const expected = Buffer.from(crypto.createHmac("sha256", readerSecret).update(body).digest("base64url"));
+  const given = Buffer.from(sig);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return payload.x > Date.now() ? payload.e : null;
+  } catch {
+    return null;
+  }
+}
+
+async function hasReaderAccess(req) {
+  return Boolean(readReaderEmail(req)) || (await isAdminPreview(req));
+}
+
+function findFreeReaderIssue(data, idOrSlug) {
+  const issue = (data.issues || []).find(
+    (entry) => entry.id === idOrSlug || entry.slug === idOrSlug || entry.slug === `/${idOrSlug}`
+  );
+  return issue && issue.isFree && Array.isArray(issue.readerPages) && issue.readerPages.length ? issue : null;
+}
+
+async function putReaderObject(key, body, contentType) {
+  if (storageIsConfigured()) {
+    await createStorageClient().send(
+      new PutObjectCommand({ Bucket: getStorageEnv().bucket, Key: key, Body: body, ContentType: contentType })
+    );
+    return;
+  }
+  const filePath = path.join(readerLocalDir, key);
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, body);
+}
+
+async function deleteReaderObjects(keys) {
+  if (storageIsConfigured()) {
+    await deleteStorageKeys(keys);
+    return;
+  }
+  await Promise.all(
+    (keys || []).filter(Boolean).map((key) => fs.unlink(path.join(readerLocalDir, key)).catch(() => {}))
+  );
+}
+
+function readerPageKeys(pages) {
+  return (pages || []).flatMap((page) => [page.std, page.hd]).filter(Boolean);
+}
+
+app.post("/api/read/unlock", publicFormRateLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!email) {
+    res.status(400).json({ error: "That email doesn’t look right." });
+    return;
+  }
+  const issueSlug = String(req.body?.issueSlug || "").trim().slice(0, 80);
+
+  await withData((data) => {
+    const leads = data.leads || [];
+    if (leads.some((lead) => lead.email?.toLowerCase() === email && lead.source === "read-funnel")) {
+      return data;
+    }
+    return {
+      ...data,
+      leads: [
+        { id: crypto.randomUUID(), email, issueSlug, source: "read-funnel", createdAt: new Date().toISOString() },
+        ...leads,
+      ],
+    };
+  });
+
+  res.cookie(READER_COOKIE, signReaderToken(email), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProduction,
+    maxAge: READER_COOKIE_TTL_MS,
+    path: "/",
+  });
+  res.json({ ok: true });
+});
+
+app.get("/api/read/:issueId/pages", async (req, res) => {
+  if (!(await hasReaderAccess(req))) {
+    res.status(401).json({ error: "Enter your email to read." });
+    return;
+  }
+  const issue = findFreeReaderIssue(await repository.getAllData(), req.params.issueId);
+  if (!issue) {
+    res.status(404).json({ error: "This issue isn’t available to read yet." });
+    return;
+  }
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({
+    pages: issue.readerPages.map((page, index) => ({
+      n: index + 1,
+      ar: page.ar,
+      lq: page.lq,
+      panels: Array.isArray(page.panels) ? page.panels : [],
+    })),
+  });
+});
+
+app.get("/api/read/:issueId/pages/:n/:size", async (req, res) => {
+  if (!(await hasReaderAccess(req))) {
+    res.status(401).json({ error: "Enter your email to read." });
+    return;
+  }
+  const issue = findFreeReaderIssue(await repository.getAllData(), req.params.issueId);
+  const page = issue?.readerPages[Number(req.params.n) - 1];
+  const key = page && (req.params.size === "hd" ? page.hd : page.std);
+  if (!key) {
+    res.status(404).json({ error: "Page not found." });
+    return;
+  }
+
+  if (storageIsConfigured()) {
+    const url = await getSignedUrl(
+      createStorageClient(),
+      new GetObjectCommand({ Bucket: getStorageEnv().bucket, Key: key, ResponseContentType: "image/webp" }),
+      { expiresIn: 300 }
+    );
+    res.setHeader("Cache-Control", "private, max-age=240");
+    res.redirect(302, url);
+    return;
+  }
+  res.setHeader("Content-Type", "image/webp");
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.sendFile(path.join(readerLocalDir, key));
+});
+
+// Admin: one page at a time from the browser's PDF render (so a 40-page issue
+// never needs one giant request). The server makes the phone-size and
+// zoom-size WebP plus a tiny blurred placeholder.
+app.post(
+  "/api/admin/issues/:id/reader-pages/:batchId/:n",
+  requireTrustedOrigin,
+  requireAdmin,
+  upload.single("page"),
+  async (req, res) => {
+    const file = req.file;
+    try {
+      const n = Number(req.params.n);
+      const batchId = String(req.params.batchId);
+      if (!file || !Number.isInteger(n) || n < 1 || n > READER_MAX_PAGES || !/^[a-z0-9-]{8,64}$/i.test(batchId)) {
+        res.status(400).json({ error: "A page image, page number and batch id are required." });
+        return;
+      }
+      const data = await repository.getAllData();
+      const issue = (data.issues || []).find((entry) => entry.id === req.params.id);
+      if (!issue) {
+        res.status(404).json({ error: "Issue not found." });
+        return;
+      }
+
+      const source = await fs.readFile(file.path);
+      const meta = await sharp(source, { failOn: "none" }).metadata();
+      if (!meta.width || !meta.height) {
+        res.status(400).json({ error: "Unreadable page image." });
+        return;
+      }
+      const prefix = `reader/${issue.id}/${batchId}/p${String(n).padStart(3, "0")}`;
+      const record = { ar: Math.round((meta.width / meta.height) * 10000) / 10000, panels: [] };
+      for (const [size, width] of Object.entries(READER_PAGE_SIZES)) {
+        const body = await sharp(source, { failOn: "none" })
+          .resize({ width: Math.min(width, meta.width), withoutEnlargement: true })
+          .webp({ quality: size === "hd" ? 82 : 78, effort: 4 })
+          .toBuffer();
+        const key = `${prefix}-${size}.webp`;
+        await putReaderObject(key, body, "image/webp");
+        record[size] = key;
+      }
+      const lq = await sharp(source, { failOn: "none" }).resize({ width: 24 }).webp({ quality: 40 }).toBuffer();
+      record.lq = `data:image/webp;base64,${lq.toString("base64")}`;
+      res.json({ page: record });
+    } catch (error) {
+      console.error("Reader page upload failed", error);
+      res.status(500).json({ error: "Could not process that page." });
+    } finally {
+      if (file) {
+        await fs.unlink(file.path).catch(() => {});
+      }
+    }
+  }
+);
+
+// Admin: commit an uploaded batch as the issue's reader pages (or clear them).
+app.put("/api/admin/issues/:id/reader-pages", requireTrustedOrigin, requireAdmin, async (req, res) => {
+  const batchId = String(req.body?.batchId || "");
+  const pages = Array.isArray(req.body?.pages) ? req.body.pages.slice(0, READER_MAX_PAGES) : [];
+  const prefix = `reader/${req.params.id}/${batchId}/`;
+  const valid = pages.every(
+    (page) =>
+      typeof page?.std === "string" &&
+      typeof page?.hd === "string" &&
+      page.std.startsWith(prefix) &&
+      page.hd.startsWith(prefix) &&
+      Number(page.ar) > 0 &&
+      typeof page.lq === "string" &&
+      page.lq.startsWith("data:image/webp;base64,") &&
+      page.lq.length < 4000
+  );
+  if (pages.length && (!/^[a-z0-9-]{8,64}$/i.test(batchId) || !valid)) {
+    res.status(400).json({ error: "Invalid reader pages." });
+    return;
+  }
+
+  let previous = [];
+  const next = await withData((data) => ({
+    ...data,
+    issues: (data.issues || []).map((issue) => {
+      if (issue.id !== req.params.id) {
+        return issue;
+      }
+      previous = issue.readerPages || [];
+      return {
+        ...issue,
+        readerPages: pages.map((page) => ({
+          ar: Number(page.ar),
+          std: page.std,
+          hd: page.hd,
+          lq: page.lq,
+          panels: Array.isArray(page.panels) ? page.panels : [],
+        })),
+      };
+    }),
+  }));
+  await deleteReaderObjects(readerPageKeys(previous)).catch((error) =>
+    console.error("Failed to delete old reader pages", error?.message)
+  );
+  res.json(sanitizeAdminData(next));
+});
+
 app.post("/api/analytics/event", analyticsRateLimiter, async (req, res) => {
   const events = Array.isArray(req.body?.events) ? req.body.events.slice(0, 50) : [];
 
@@ -3059,7 +3332,7 @@ app.put("/api/admin/issues/:id", requireTrustedOrigin, requireAdmin, async (req,
     issues: updateByMatch(
       data.issues,
       (issue) => issue.id === req.params.id || issue.slug === req.params.id,
-      () => payload
+      (issue) => ({ ...payload, readerPages: issue.readerPages || [] })
     ),
   }));
   res.json(sanitizeAdminData(next));
@@ -3534,6 +3807,54 @@ app.get("/api/assets/:id", async (req, res) => {
   );
 
   res.redirect(302, signedUrl);
+});
+
+// Resized WebP copies of image assets for pages that need small, fast images
+// (e.g. /read on phones). Generated once per width and kept in storage.
+const RESIZE_WIDTHS = new Set([96, 192, 320, 480, 640, 960, 1280, 1920, 2560]);
+
+app.get("/api/img/:id/:width", async (req, res) => {
+  const width = Number(req.params.width);
+  const data = await repository.getAllData();
+  const asset = data.assets.find((entry) => entry.id === req.params.id);
+  if (!asset || !RESIZE_WIDTHS.has(width)) {
+    res.status(404).json({ error: "Image not found." });
+    return;
+  }
+  const objectKey = asset.metadata?.objectKey;
+  if (!storageIsConfigured() || !objectKey || !/^image\//.test(asset.metadata?.contentType || "image/")) {
+    res.redirect(302, `/api/assets/${encodeURIComponent(asset.id)}`);
+    return;
+  }
+
+  const client = createStorageClient();
+  const bucket = getStorageEnv().bucket;
+  const derivedKey = `derived/${asset.id}/w${width}.webp`;
+  const signed = () =>
+    getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: derivedKey, ResponseContentType: "image/webp" }), {
+      expiresIn: getAssetUrlTtlSeconds(),
+    });
+
+  try {
+    await client.send(new GetObjectCommand({ Bucket: bucket, Key: derivedKey, Range: "bytes=0-0" }));
+  } catch {
+    try {
+      const original = await client.send(new GetObjectCommand({ Bucket: bucket, Key: objectKey }));
+      const bytes = Buffer.from(await original.Body.transformToByteArray());
+      const body = await sharp(bytes, { failOn: "none" })
+        .rotate()
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: 80, effort: 4 })
+        .toBuffer();
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: derivedKey, Body: body, ContentType: "image/webp" }));
+    } catch (error) {
+      console.error("Image resize failed", error?.message);
+      res.redirect(302, `/api/assets/${encodeURIComponent(asset.id)}`);
+      return;
+    }
+  }
+  res.setHeader("Cache-Control", "public, max-age=600");
+  res.redirect(302, await signed());
 });
 
 app.get("/api/assets/:id/variants/:variantId", async (req, res) => {

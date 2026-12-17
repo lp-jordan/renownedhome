@@ -111,8 +111,11 @@ export default function PublicSite({ bootstrap, refreshBootstrap }) {
   const location = useLocation();
   // Corevember is a standalone single-screen tool — no storefront chrome.
   const isCorevember = location.pathname.startsWith("/corevember");
+  // /read is a full-screen Instagram landing flow — no storefront chrome either.
+  const isReadFunnel = location.pathname === "/read";
   const hideBreadcrumbs =
     isCorevember ||
+    isReadFunnel ||
     location.pathname.startsWith("/a/") ||
     location.pathname.startsWith("/share/") ||
     location.pathname.startsWith("/order/") ||
@@ -170,7 +173,7 @@ export default function PublicSite({ bootstrap, refreshBootstrap }) {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>
-      {isCorevember ? null : (
+      {isCorevember || isReadFunnel ? null : (
         <SiteFooter footer={bootstrap.siteSettings.footer} connectPage={findPage(bootstrap, "/connect")} />
       )}
       <CartDrawer issues={bootstrap.issues} bundle={bootstrap.bundle} />
