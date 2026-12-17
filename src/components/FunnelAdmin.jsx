@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 const SECTION_LABELS = [
   ["intro", "Intro"],
   ["team", "Team"],
+  ["offer", "Email offer"],
   ["reader", "Reader"],
   ["cta", "CTA"],
 ];
@@ -11,7 +12,8 @@ const SECTION_LABELS = [
 const CTA_LABELS = [
   ["buy", "Shop the series"],
   ["tip", "Tip the team"],
-  ["mailing", "Mailing list"],
+  ["mailing", "Email submitted"],
+  ["bundle", "Bundle checkout"],
 ];
 
 function formatRate(count, total) {

@@ -6,8 +6,8 @@ import pg from "pg";
 const { Pool } = pg;
 
 const MAX_LOCAL_EVENTS = 20000;
-const SECTION_KEYS = ["intro", "team", "reader", "cta"];
-const CTA_KEYS = ["buy", "tip", "mailing"];
+const SECTION_KEYS = ["intro", "team", "offer", "reader", "cta"];
+const CTA_KEYS = ["buy", "tip", "mailing", "bundle"];
 const EVENT_TYPES = new Set([
   "section_view",
   "reader_page",

@@ -6,6 +6,7 @@ import { AssetField, AssetPickerModal, isImageAsset, isPdfAsset } from "./AssetF
 import DeliveryAdmin from "./DeliveryAdmin";
 import ShareLinksAdmin from "./ShareLinksAdmin";
 import FunnelAdmin from "./FunnelAdmin";
+import ReaderPagesCard from "./ReaderPagesCard";
 import { usePageSeo } from "../lib/seo";
 import { useAutosave } from "../hooks/useAutosave";
 
@@ -513,7 +514,7 @@ function PageEditor({ pages, assets, onSave, title = "Pages", teamMembers = [], 
   );
 }
 
-function IssueEditor({ issues, assets, onSave, title = "Issues" }) {
+function IssueEditor({ issues, assets, onSave, onAdminData, title = "Issues" }) {
   const selected = issues[0];
   const [draft, setDraft] = useState(selected);
   const [saveStatus, setSaveStatus] = useState("");
@@ -660,6 +661,7 @@ function IssueEditor({ issues, assets, onSave, title = "Issues" }) {
                 </div>
               ) : null}
             </div>
+            <ReaderPagesCard issue={issues[0]} onAdminData={onAdminData} />
             <div className="editor-card">
               <h3 className="editor-card__label">Status</h3>
               <label className="checkbox-row">
@@ -2566,7 +2568,7 @@ function BundleEditor({ bundle, issues, assets, onSave, onCreatePrice }) {
   );
 }
 
-function IssuesWorkspace({ issues, assets, bundle, onSaveIssue, onSaveBundle, onCreateBundlePrice }) {
+function IssuesWorkspace({ issues, assets, bundle, onSaveIssue, onSaveBundle, onCreateBundlePrice, onAdminData }) {
   const sorted = [...issues].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   const [selectedId, setSelectedId] = useState(null);
   const [flagshipStatus, setFlagshipStatus] = useState("");
@@ -2601,6 +2603,7 @@ function IssuesWorkspace({ issues, assets, bundle, onSaveIssue, onSaveBundle, on
           issues={[selected]}
           assets={assets}
           onSave={onSaveIssue}
+          onAdminData={onAdminData}
         />
       </div>
     );
@@ -2813,6 +2816,7 @@ export default function AdminPage({ refreshBootstrap, session, refreshSession })
             assets={adminData.assets || []}
             bundle={adminData.bundle}
             onSaveIssue={async (issue) => syncAfterSave(await api.saveIssue(issue))}
+            onAdminData={syncAfterSave}
             onSaveBundle={async (bundle) => syncAfterSave(await api.saveBundle(bundle))}
             onCreateBundlePrice={(unitAmountCents) => api.createBundlePrice(unitAmountCents)}
           />
