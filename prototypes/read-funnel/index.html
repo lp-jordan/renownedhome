@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Renowned read funnel</title>
-<meta name="claude:search" content="A mobile-first, full-screen swipeable landing flow for a comic series: story slides over one wide comic illustration that pans in parallax as you swipe, a creator slide with tappable team portraits, an email form that unlocks a free first issue, a tap-to-turn mobile comic reader, and a closing bundle offer. Resembles an Instagram story or onboarding carousel.">
+<meta name="claude:search" content="A mobile-first, full-screen swipeable landing flow for a comic series: story slides over one wide comic illustration that pans in parallax as you swipe, a creator slide with tappable team portraits, an email form that unlocks a free first issue, a full-screen mobile comic reader with swipe, tap zones, pinch and double-tap zoom, and a guided panel-by-panel view, and a closing bundle offer. Resembles an Instagram story or onboarding carousel.">
 <link rel="preload" as="image" href="img/pan.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
@@ -63,24 +63,44 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
 @keyframes nudge{0%,100%{transform:none}50%{transform:translateX(4px)}}
 
 /* reader */
-.reader,.end{position:fixed;inset:0;height:100dvh;background:#000;display:none;flex-direction:column;z-index:5}
-.reader.on,.end.on{display:flex}
-.rbar{display:flex;align-items:center;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;color:var(--dim);font-size:14px}
-.rbar .x{width:44px;height:44px;border:0;background:none;color:#fff;font-size:24px;cursor:pointer}
-.prog{flex:1;height:3px;background:#222;border-radius:2px;overflow:hidden}
-.prog i{display:block;height:100%;background:var(--ember);width:0;transition:width .25s}
-.stage{flex:1;position:relative;overflow:hidden;touch-action:pan-y}
-.page{position:absolute;inset:0;display:grid;place-items:center;transition:transform .26s cubic-bezier(.2,.7,.2,1);will-change:transform}
-.page img{max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
-.zone{position:absolute;top:0;bottom:0;border:0;background:none;cursor:pointer;z-index:2}
-.zone.l{left:0;width:30%}.zone.r{right:0;width:70%}
-.tip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(20,20,24,.85);border:1px solid var(--line);color:#ddd;font-size:14px;padding:8px 14px;border-radius:999px;transition:opacity .6s;z-index:3;white-space:nowrap;pointer-events:none}
+.reader{position:fixed;inset:0;height:100dvh;background:#000;display:none;z-index:5;user-select:none;-webkit-user-select:none}
+.reader.on{display:block}
+.track{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x}
+.track::-webkit-scrollbar{display:none}
+.track.locked{overflow-x:hidden}
+.pg{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;display:grid;place-items:center}
+.pg.zoomed{touch-action:none}
+.fit{position:relative;overflow:hidden;width:min(100vw,calc(100dvh * var(--ar)));aspect-ratio:var(--ar);transform-origin:0 0;will-change:transform}
+.fit.anim{transition:transform .42s cubic-bezier(.3,.7,.2,1)}
+.fit img{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-user-drag:none;pointer-events:none}
+.fit .lq{filter:blur(12px);transform:scale(1.04)}
+.fit .hi{opacity:0;transition:opacity .3s}
+.fit .hi.ok{opacity:1}
+.fit:has(.hi.ok) .lq{visibility:hidden}
+.mask{position:absolute;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);box-shadow:0 0 0 200vmax rgba(0,0,0,.94);opacity:0;pointer-events:none;transition:width .42s cubic-bezier(.3,.7,.2,1),height .42s cubic-bezier(.3,.7,.2,1),opacity .3s}
+.guided .mask{opacity:1}
+.count{position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;border:0;background:none;color:rgba(255,255,255,.72);font:600 14px/1 "Nunito Sans",sans-serif;padding:14px 16px;cursor:pointer;text-shadow:0 1px 4px #000;font-variant-numeric:tabular-nums;transition:opacity .3s}
+.chrome{position:fixed;left:0;right:0;top:0;z-index:6;display:flex;justify-content:space-between;padding:calc(6px + env(safe-area-inset-top)) 8px 0;opacity:0;pointer-events:none;transition:opacity .25s}
+.chrome.on{opacity:1}
+.chrome.on button{pointer-events:auto}
+.chrome button{height:44px;min-width:44px;border:0;border-radius:22px;background:rgba(20,20,24,.8);color:#fff;font:600 14px "Nunito Sans",sans-serif;padding:0 14px;cursor:pointer}
+.chrome .x{font-size:22px;padding:0}
+.chrome [aria-pressed=true]{background:var(--ember)}
+.tip{position:fixed;left:50%;bottom:calc(52px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,24,.88);color:#ddd;font-size:14px;padding:8px 14px;border-radius:999px;transition:opacity .6s;z-index:6;white-space:nowrap;pointer-events:none;opacity:0}
+.tip.on{opacity:1}
+.thumbs{position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.94);display:none;overflow-y:auto;padding:calc(56px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.thumbs.on{display:block}
+.thumbs div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:520px;margin:0 auto}
+.thumbs button{border:0;background:none;padding:0;color:var(--dim);font-size:13px;cursor:pointer;display:grid;gap:6px}
+.thumbs img{width:100%;aspect-ratio:.66;object-fit:cover;border-radius:3px;outline:2px solid transparent;outline-offset:2px}
+.thumbs [aria-current=true] img{outline-color:var(--ember)}
+.thumbs .x{position:fixed;top:calc(6px + env(safe-area-inset-top));left:8px;width:44px;height:44px;border:0;background:none;color:#fff;font-size:24px;cursor:pointer}
 
-/* end */
-.end{background:#0b0d12 url(img/bg3.webp) center/cover;overflow-y:auto}
-.end::before{content:"";position:fixed;inset:0;background:rgba(8,9,12,.55);pointer-events:none}
-.end .wrap{position:relative;margin:auto;width:100%;max-width:520px;padding:calc(32px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom))}
-.end .art{display:block;width:min(52%,230px);height:auto;margin:0 auto 24px;border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+/* end slide (last page of the reader) */
+.pg.endpg{background:#0b0d12 url(img/bg3.webp) center/cover;display:block;overflow-y:auto;touch-action:pan-x pan-y}
+.pg.endpg::before{content:"";position:absolute;inset:0;background:rgba(8,9,12,.55);pointer-events:none}
+.endpg .wrap{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:center;margin:0 auto;width:100%;max-width:520px;padding:calc(32px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));user-select:text}
+.endpg .art{display:block;width:min(52%,230px);height:auto;margin:0 auto 24px;border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
 .link{display:block;text-align:center;color:var(--dim);margin-top:10px;font-size:15px;background:none;border:0;width:100%;padding:12px;cursor:pointer}
 .note{font-size:13px;color:#8d877d;margin-top:20px}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-160%);visibility:hidden;background:#1a1d26;border:1px solid var(--line);padding:12px 16px;border-radius:12px;font-size:14px;transition:transform .35s;z-index:9;max-width:calc(100% - 32px)}
@@ -131,35 +151,32 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
 </div>
 
 <div class="reader" id="reader" aria-label="Issue 1 reader">
-  <div class="rbar">
+  <div class="track" id="track"></div>
+  <div class="chrome" id="chrome">
     <button class="x" id="rclose" type="button" aria-label="Close reader">×</button>
-    <div class="prog"><i id="bar"></i></div>
-    <span id="count"></span>
+    <button id="guide" type="button" aria-pressed="false">Panel view</button>
   </div>
-  <div class="stage" id="stage">
-    <button class="zone l" id="zl" type="button" aria-label="Previous page"></button>
-    <button class="zone r" id="zr" type="button" aria-label="Next page"></button>
-    <div class="tip" id="tip">Tap or swipe to turn the page</div>
-  </div>
+  <button class="count" id="count" type="button" aria-label="Show all pages"></button>
+  <div class="tip" id="tip">Tap the edges or swipe to turn</div>
+  <div class="thumbs" id="thumbs" aria-label="All pages"><button class="x" id="tclose" type="button" aria-label="Close">×</button><div id="tgrid"></div></div>
 </div>
 
-<div class="end" id="end">
+<template id="endtpl">
   <div class="wrap">
-    <img class="art" src="img/bundle.webp" alt="The Story So Far bundle: the prequel one-shot, issue #1 and issue #2" width="640" height="1113" loading="lazy">
+    <img class="art" src="img/bundle.webp" alt="The Story So Far bundle: the prequel one-shot, issue #1 and issue #2" width="640" height="1113">
     <h2>Thanks for reading! The story’s not over…</h2>
     <p>Get The Story So Far: issues #1 and #2 plus the prequel one-shot, 3:10 to Nowhere!</p>
     <button class="btn" id="buy" type="button">Keep reading for $15</button>
     <button class="link" id="again" type="button">Read issue #1 again</button>
     <p class="note">Prototype: the reader holds the cover and five sample pages; email capture and checkout are simulated. Slide 2’s first line is a placeholder.</p>
   </div>
-</div>
+</template>
 
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 {
   const HINT_DELAY = 3000; // ms before the swipe arrow fades in
-  const PAGES = ['img/p1.webp', 'img/p2.webp', 'img/p3.webp', 'img/p4.webp', 'img/p5.webp', 'img/p6.webp'];
   const TEAM = [
     {id: 'jordan', name: 'Jordan Johnson', role: 'Writer, creator', bio: 'Jordan is a writer and filmmaker based in Duluth, GA, and the creator of the supernatural detective series Renowned. He’s also directed two short films, including 2021’s Blue Country. He’s married to his best friend. They have two boys and a cat.'},
     {id: 'azrael', name: 'Azrael Maxim', role: 'Artist', bio: 'Azrael is an independent illustrator and comic artist working in the industry since 2017. A 2019 Comics graduate of Quanta Academia de Arte, he’s worked on the Periferia Cyberpunk and VHS Horror anthologies, with current projects at Mamakooosa Comics, Stroud Production Company, The Return of Camazotz, and Mauriax.'},
@@ -219,55 +236,250 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
   team.addEventListener('click', e => { const b = e.target.closest('.who'); if (b) pick(b.dataset.id); });
   pick('jordan');
 
-  // reader: only current page and neighbours are in the DOM; next two preload
-  const reader = document.getElementById('reader'), stage = document.getElementById('stage');
-  const bar = document.getElementById('bar'), count = document.getElementById('count'), tip = document.getElementById('tip');
-  const end = document.getElementById('end');
-  let p = 0;
-  const live = new Map();
-  const ensure = n => {
-    if (n < 0 || n >= PAGES.length || live.has(n)) return;
-    const el = document.createElement('div');
-    el.className = 'page';
-    const img = new Image();
-    img.src = PAGES[n];
-    img.alt = `Page ${n + 1}`;
-    img.decoding = 'async';
-    el.appendChild(img);
-    stage.appendChild(el);
-    live.set(n, el);
+  // ---------- reader ----------
+  // Each page: image base path, aspect ratio, and guided-view panels as [x, y, w, h] fractions of the page.
+  const LQ = ["data:image/webp;base64,UklGRrYAAABXRUJQVlA4IKoAAADwBQCdASoYACIAPu1urFKppiOipWsxMB2JZwDCgC5rkbnIQ6a1TCKhZTpILtrRSJidrqpmvwgOgAD9y2wjKPSRle/cvcajyz3sEz+uJjtfqhzu6tgzYWpknZYgKOaNLmQKBz5qPTLfTmAjuVTcRXsEgTPvObUYZqfxkasQxXeTVcGpwB13Siun4yngWal/wJTew6VfxJhj2zO0aCPsMYMs8nbMitSPoAAAAA==", "data:image/webp;base64,UklGRjwBAABXRUJQVlA4IDABAADQBwCdASoYACUAPu1oqk6ppiOiKqwBMB2JYwCdIM/8DtzIVvdBtArh0FUXhQJkKrvx2QLguMUWkgnNsxA/0HN6KOwq7YkaAAD+8yP0aRIeKZVnpwU1qIvOUUOwWTwrqOeL1/YSNHk5+5NxqWf2dk0VVwafNZslm252k69mjTGHfiY/1fnm9H8J5h/jHPiFtN/D4Sqok0aR+418aDIshi1qp6FdPbe+x18qBDsSzySN+XK6trqk0MqzfTxGM9fwjT4FqXlzU8YOGO2vRl3zjnRbjqI2riV+/U1BxPzI6OH/3yFMt3ZDbPEwwZvMhPMQJh5UZYeUWOjBh7i9Wy4jsXEHHj2cYM2ePMXwopDjaKPf+96Mjs14+/lXIeKUupXLwf1/PCkBFH2+BjPiQSCZowAA", "data:image/webp;base64,UklGRoIBAABXRUJQVlA4IHYBAABQCACdASoYACUAPu1orFCppaQiqqgBMB2JbACdMoMuwIBdle9AL9Za2hKt85YFDkq7VD1w9AUKImabdA8jSLzVK7YgnzJmraB0JAAA/u93EnXiqbEkGURKjpe3059maWR33UQTBhEGZz5E7Ko7xh36ZsEPV60UlpPr2fNlo0rQUS7lQppH6NkwDTwQ1/RF6iEZ+6rwYd80/eKTEf94BHRuwEdY5gZ1z3ucxwC0qfPojuXe+gydYgEOgq51VGW9vzoDKW62bSjBtE49u0GnEv5g1Y7nuFLmP+X3QQlM/X3Ls5uyC7T++stG0GW0B5qzfTeXAK6rxTSG7wJNtTcNMgIkCTP1i+MJBGo8ensvWVei8PTjicPFMdW6CCWiRO+8PoaRnr6JkdvrqXCn+SE5k1RkTJ3jsp6+sl73gb/KFXKdezW3bIm4t8BjaIRi8O0uOFumRQrRVb1yVyx/yzYjMa5lg7dJDsogbThfay9onQZCn1+5sSsAAA==", "data:image/webp;base64,UklGRkoBAABXRUJQVlA4ID4BAACQBwCdASoYACUAPu1yrVGppyQiqrgIATAdiWwAnTNF9fXeYUUeHwJJzUe7m0arj+xtcqIkzVvVTnNB5CRAGcKys7e7QQAA/vSIX2I6R7eeyFiT2CZLkhYdmLOFVDmIZ1nEf/hEQP3Dr6CrESsOcAiko74UguTTPI19IuhYG1U+M4dOOYdRp6n1S6UDY2RIVExJONhxi3SpWdGXoNje8bOnln1BiX0FaTp0sGYdA0tQksAZhqnCK8Uj/3jBoBRzxgyNQZe4ahRx+O7bNJYEZpo8G1gUzEPaxW5H3amCt/ZpiTUMUnLqU6KHnyRbmPwti0JO0IriS1n+lu6E785cCfci7DAnxppJTyOCue3vlop6bslNW0No2er3hk/Xb2c0verUf4uxNzDykRISRLUMWghz9o1H5OUnF4CzXwc1gAA=", "data:image/webp;base64,UklGRjwBAABXRUJQVlA4IDABAAAwBwCdASoYACUAPu1wrVIppqQiqrgIATAdiUAXGStAdRI1rhUQOmUh8vut3PLz1bf/6l7TxCFAXRODdeJlcjfd6QAA/t40nEkqzF0VAe/rIrerjsNoG+IpJ+WY61tsMqp3VRGRXYaxqu4fBqjBKOaiiNZjFll7oLYfxOvl2ZVkp8ghdFSjqZ1Ln1SQWyABBtutdr3tMbea7qqcDtXk3uDs/mHRe9QTJuS58NVdAD4C9t/7HpqyK/9iTus4b8oY+lRrxHCn31J2LaRtOeKe6ZBVyZFnzEZuWgFbJsz4qq0HcsruDrs8BEEzyS5ku1WEA+xmFlZsj5L0IZZpdZtf/R96KobRoF77VWCS8kWzf69ewBAqhKuYDgWwBnJjDkWae9fzpLYQR4IZKHX/oTt2xHgA", "data:image/webp;base64,UklGRo4BAABXRUJQVlA4IIIBAACwBwCdASoYACUAPu1mpk+ppSMiKqwBMB2JaACdOUFRvl23UH0buAxoEsw5TQUK5Fc9NSUX3rUaSSfhlwOXsaqrwoD6feyAAP5bfjH6P0U6he6h8euPDC9bk13TcYx9It7ya1CMNdoyvzOiM0dvlZT82xTbHRDx9eiWFe6aXWHYoFQzJ8rnggOFcv8Pd28ejD6Kg7w0ITpYV0eXUExgxjFiKOtRrakeyxDexLhBaUSsIVuYxcYX3zK1wPr9VXxKrRiAjI4Zlj1Ij+yN/b//MEoT+n/CspJ1oDyu20/s5yseJFXcqECzmdFEBwWhrWbsuxTc4YzDdWBNzjlRUPe2xD+CaBeq1GEOclhfwH9w83fqk2S7AUXY9doyzbKye+y9FzN/IOgpYWncU3dVRUzuDL1eJPfdwiQ/xDfPl9ZtrqfDUNoGNXhB6aZm7Mt0ZbijBlGvDkHpRr6Qjamf2yBbdZyVy+XXlMmNCp6zCvDwnVanLpjve2v/tPSMhR8a7rjAwZgAAA=="];
+  const PAGES = [
+    {src: 'img/p1', ar: 1791 / 2560, panels: []},
+    {src: 'img/p2', ar: 1678 / 2560, panels: [[0, 0, .92, .3], [0, .36, .5, .64], [.5, .31, .42, .2], [.5, .53, .42, .19], [.5, .74, .42, .26]]},
+    {src: 'img/p3', ar: 1678 / 2560, panels: [[.07, .03, .46, .43], [.53, .05, .4, .18], [.53, .24, .4, .22], [.07, .48, .86, .22], [.07, .72, .41, .23], [.49, .72, .44, .24]]},
+    {src: 'img/p4', ar: 1678 / 2560, panels: [[0, 0, 1, .36], [0, .35, .5, .25], [.5, .35, .5, .25], [0, .6, 1, .4]]},
+    {src: 'img/p5', ar: 1678 / 2560, panels: [[0, 0, .42, .38], [.4, 0, .6, .38], [0, .38, 1, .22], [0, .6, 1, .4]]},
+    {src: 'img/p6', ar: 1678 / 2560, panels: [[0, 0, 1, .37], [0, .36, 1, .3], [0, .62, 1, .38]]}
+  ];
+  const N = PAGES.length; // slide N is the end screen
+  const reader = document.getElementById('reader'), track = document.getElementById('track');
+  const chrome = document.getElementById('chrome'), count = document.getElementById('count');
+  const tip = document.getElementById('tip'), thumbs = document.getElementById('thumbs'), tgrid = document.getElementById('tgrid');
+  const guideBtn = document.getElementById('guide');
+  const KEY = 'rn-read-page';
+  const store = {
+    get() { try { return +localStorage.getItem(KEY) || 0; } catch { return 0; } },
+    set(v) { try { localStorage.setItem(KEY, v); } catch {} }
   };
-  const render = () => {
-    [p - 1, p, p + 1, p + 2].forEach(ensure);
-    for (const [n, el] of live) {
-      if (n < p - 1 || n > p + 2) { el.remove(); live.delete(n); continue; }
-      el.style.transform = `translateX(${(n - p) * 100}%)`;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  track.innerHTML = PAGES.map((pg, i) => `<section class="pg"><div class="fit" style="--ar:${pg.ar}"><img class="lq" alt="" src="${LQ[i]}"><img class="hi" alt="Page ${i + 1}"></div><div class="mask"></div></section>`).join('') + '<section class="pg endpg"></section>';
+  const pgs = [...track.children];
+  pgs[N].appendChild(document.getElementById('endtpl').content.cloneNode(true));
+  const fits = pgs.slice(0, N).map(p => p.querySelector('.fit'));
+  const his = fits.map(f => f.querySelector('.hi'));
+  his.forEach(h => h.addEventListener('load', () => h.classList.add('ok')));
+
+  const state = PAGES.map(() => ({s: 1, tx: 0, ty: 0}));
+  let cur = 0, ready = false, guided = false, panel = 0, enterAtEnd = false;
+
+  // phone-size pages near the current one; zoom-size only once someone zooms in
+  const load = (i, hd) => {
+    if (i < 0 || i >= N) return;
+    const h = his[i], want = `${PAGES[i].src}${hd ? '-hd' : ''}.webp`;
+    if (h.dataset.src === want || (!hd && h.dataset.src)) return;
+    h.dataset.src = want;
+    if (!h.getAttribute('src')) { h.src = want; return; }
+    const im = new Image();
+    im.onload = () => { h.src = want; };
+    im.src = want;
+  };
+
+  // page box: biggest size that fits the screen without cropping
+  const box = i => {
+    const W = track.clientWidth, H = track.clientHeight, ar = PAGES[i].ar;
+    const fw = Math.min(W, H * ar), fh = fw / ar;
+    return {W, H, fw, fh, fx: (W - fw) / 2, fy: (H - fh) / 2};
+  };
+  const reset = i => { state[i] = {s: 1, tx: 0, ty: 0}; };
+  const apply = (i, anim) => {
+    const z = state[i], b = box(i), sw = z.s * b.fw, sh = z.s * b.fh;
+    z.tx = sw <= b.W ? (b.W - sw) / 2 - b.fx : clamp(z.tx, b.W - b.fx - sw, -b.fx);
+    z.ty = sh <= b.H ? (b.H - sh) / 2 - b.fy : clamp(z.ty, b.H - b.fy - sh, -b.fy);
+    fits[i].classList.toggle('anim', !!anim);
+    fits[i].style.transform = `translate3d(${z.tx}px,${z.ty}px,0) scale(${z.s})`;
+    const zoomed = z.s > 1.01;
+    pgs[i].classList.toggle('zoomed', zoomed);
+    if (i === cur) track.classList.toggle('locked', zoomed);
+    if (z.s > 1.3) load(i, true);
+  };
+  const guide = (i, anim = true) => {
+    const b = box(i), list = PAGES[i].panels, m = pgs[i].querySelector('.mask');
+    if (!guided || !list.length) {
+      reset(i); apply(i, anim);
+      m.style.width = `${b.fw}px`; m.style.height = `${b.fh}px`;
+      return;
     }
-    bar.style.width = `${(p + 1) / PAGES.length * 100}%`;
-    count.textContent = `${p + 1} / ${PAGES.length}`;
+    const [x, y, w, h] = list[clamp(panel, 0, list.length - 1)];
+    const pw = w * b.fw, ph = h * b.fh, s = Math.min(b.W / pw, b.H / ph) * .98;
+    const tx = b.W / 2 - b.fx - s * (x * b.fw + pw / 2), ty = b.H / 2 - b.fy - s * (y * b.fh + ph / 2);
+    state[i] = {s, tx, ty};
+    fits[i].classList.toggle('anim', anim);
+    fits[i].style.transform = `translate3d(${tx}px,${ty}px,0) scale(${s})`;
+    m.style.width = `${pw * s}px`; m.style.height = `${ph * s}px`;
+    if (s > 1.3) load(i, true);
   };
-  const turn = d => {
-    if (p + d >= PAGES.length) { reader.classList.remove('on'); end.classList.add('on'); return; }
-    p = Math.max(0, p + d);
-    tip.style.opacity = 0;
-    render();
+
+  const setCur = i => {
+    if (ready && i === cur) return;
+    const prev = cur;
+    cur = i; ready = true;
+    if (prev < N && prev !== i && !guided) { reset(prev); apply(prev); }
+    track.classList.remove('locked');
+    [i - 1, i, i + 1, i + 2].forEach(k => load(k, false));
+    count.textContent = `${Math.min(i + 1, N)} / ${N}`;
+    count.style.opacity = i >= N ? 0 : 1;
+    count.style.pointerEvents = i >= N ? 'none' : '';
+    if (i < N) {
+      store.set(i);
+      if (guided) { panel = enterAtEnd ? Math.max(0, PAGES[i].panels.length - 1) : 0; guide(i, false); }
+    }
+    enterAtEnd = false;
   };
-  const openReader = () => { p = 0; tip.style.opacity = 1; end.classList.remove('on'); reader.classList.add('on'); render(); };
-  document.getElementById('zl').addEventListener('click', () => turn(-1));
-  document.getElementById('zr').addEventListener('click', () => turn(1));
-  document.getElementById('rclose').addEventListener('click', () => reader.classList.remove('on'));
-  let sx = null, sy = 0;
-  stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
-  stage.addEventListener('touchend', e => {
-    if (sx === null) return;
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    sx = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { e.preventDefault(); turn(dx < 0 ? 1 : -1); }
+  let sraf = 0;
+  track.addEventListener('scroll', () => {
+    if (sraf) return;
+    sraf = requestAnimationFrame(() => {
+      sraf = 0;
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i !== cur) setCur(i);
+    });
+  }, {passive: true});
+  const goPage = (i, smooth = true) => {
+    i = clamp(i, 0, N);
+    track.scrollTo({left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'instant'});
+    if (!smooth) setCur(i);
+  };
+  const next = () => {
+    if (cur >= N) return;
+    if (guided && panel < PAGES[cur].panels.length - 1) { panel++; guide(cur); return; }
+    if (!guided && state[cur].s > 1.01) { reset(cur); apply(cur, true); }
+    goPage(cur + 1);
+  };
+  const prev = () => {
+    if (guided && cur < N && panel > 0) { panel--; guide(cur); return; }
+    if (cur === 0) return;
+    if (!guided && cur < N && state[cur].s > 1.01) { reset(cur); apply(cur, true); }
+    enterAtEnd = true;
+    goPage(cur - 1);
+  };
+
+  let chromeT;
+  const showChrome = on => {
+    chrome.classList.toggle('on', on);
+    clearTimeout(chromeT);
+    if (on) chromeT = setTimeout(() => chrome.classList.remove('on'), 3500);
+  };
+  const zoomAt = (i, s2, X, Y, anim) => {
+    const z = state[i], b = box(i);
+    const u = (X - b.fx - z.tx) / z.s, v = (Y - b.fy - z.ty) / z.s;
+    z.s = s2; z.tx = X - b.fx - s2 * u; z.ty = Y - b.fy - s2 * v;
+    apply(i, anim);
+  };
+
+  // taps: left 30% back, right 30% forward, middle toggles controls; double-tap the middle to zoom
+  let lastTap = 0, tapT, moved = false;
+  track.addEventListener('click', e => {
+    if (cur >= N) return;
+    if (moved) { moved = false; return; }
+    const W = track.clientWidth, x = e.clientX, now = Date.now();
+    const zone = x < W * .3 ? -1 : x > W * .7 ? 1 : 0;
+    const zoomed = !guided && state[cur].s > 1.01;
+    if (guided) { zone < 0 ? prev() : zone > 0 ? next() : showChrome(!chrome.classList.contains('on')); return; }
+    if (zone && !zoomed) { zone > 0 ? next() : prev(); return; }
+    clearTimeout(tapT);
+    if (now - lastTap < 300) {
+      lastTap = 0;
+      if (zoomed) { reset(cur); apply(cur, true); } else zoomAt(cur, 2.5, x, e.clientY, true);
+      return;
+    }
+    lastTap = now;
+    tapT = setTimeout(() => showChrome(!chrome.classList.contains('on')), 300);
+  });
+
+  // pinch to zoom, drag to pan while zoomed
+  let g = null;
+  const dist = (a, c) => Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY);
+  track.addEventListener('touchstart', e => {
+    moved = false;
+    if (guided || cur >= N) return;
+    const z = state[cur], b = box(cur);
+    if (e.touches.length === 2) {
+      const [a, c] = e.touches, mx = (a.clientX + c.clientX) / 2, my = (a.clientY + c.clientY) / 2;
+      g = {type: 'pinch', d0: dist(a, c), s0: z.s, u: (mx - b.fx - z.tx) / z.s, v: (my - b.fy - z.ty) / z.s};
+      track.classList.add('locked');
+    } else if (e.touches.length === 1 && z.s > 1.01) {
+      g = {type: 'pan', x: e.touches[0].clientX, y: e.touches[0].clientY, tx: z.tx, ty: z.ty};
+    }
+  }, {passive: true});
+  track.addEventListener('touchmove', e => {
+    if (!g) return;
+    e.preventDefault();
+    const z = state[cur], b = box(cur);
+    if (g.type === 'pinch' && e.touches.length === 2) {
+      const [a, c] = e.touches, mx = (a.clientX + c.clientX) / 2, my = (a.clientY + c.clientY) / 2;
+      z.s = clamp(g.s0 * dist(a, c) / g.d0, 1, 4);
+      z.tx = mx - b.fx - z.s * g.u; z.ty = my - b.fy - z.s * g.v;
+      apply(cur, false);
+    } else if (g.type === 'pan') {
+      const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+      z.tx = g.tx + dx; z.ty = g.ty + dy;
+      apply(cur, false);
+    }
+  }, {passive: false});
+  track.addEventListener('touchend', e => {
+    if (!g) return;
+    if (!e.touches.length) {
+      if (state[cur].s < 1.05) { reset(cur); apply(cur, true); }
+      g = null;
+    } else if (g.type === 'pinch') {
+      const z = state[cur];
+      g = {type: 'pan', x: e.touches[0].clientX, y: e.touches[0].clientY, tx: z.tx, ty: z.ty};
+    }
+  });
+
+  const setGuided = on => {
+    guided = on;
+    guideBtn.setAttribute('aria-pressed', on);
+    reader.classList.toggle('guided', on);
+    PAGES.forEach((_, i) => { reset(i); apply(i); });
+    panel = 0;
+    if (cur < N) guide(cur);
+    showChrome(true);
+  };
+  guideBtn.addEventListener('click', () => setGuided(!guided));
+
+  tgrid.innerHTML = PAGES.map((pg, i) => `<button type="button" data-i="${i}"><img src="${pg.src}.webp" alt="" loading="lazy">${i + 1}</button>`).join('');
+  count.addEventListener('click', () => {
+    [...tgrid.children].forEach((b, i) => b.setAttribute('aria-current', i === cur));
+    thumbs.classList.add('on');
+  });
+  tgrid.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    thumbs.classList.remove('on');
+    goPage(+b.dataset.i, false);
+  });
+  document.getElementById('tclose').addEventListener('click', () => thumbs.classList.remove('on'));
+
+  const openReader = from => {
+    reader.classList.add('on');
+    requestAnimationFrame(() => {
+      PAGES.forEach((_, k) => apply(k));
+      ready = false;
+      goPage(clamp(from ?? store.get(), 0, N - 1), false);
+    });
+    tip.classList.add('on');
+    setTimeout(() => tip.classList.remove('on'), 2600);
+  };
+  document.getElementById('rclose').addEventListener('click', () => { reader.classList.remove('on'); chrome.classList.remove('on'); });
+  addEventListener('resize', () => {
+    if (!reader.classList.contains('on')) return;
+    track.scrollLeft = cur * track.clientWidth;
+    PAGES.forEach((_, i) => (guided && i === cur) ? guide(i, false) : apply(i));
   });
   addEventListener('keydown', e => {
     if (reader.classList.contains('on')) {
-      if (e.key === 'ArrowRight') turn(1);
-      if (e.key === 'ArrowLeft') turn(-1);
+      if (e.key === 'ArrowRight') next();
+      if (e.key === 'ArrowLeft') prev();
+      if (e.key === 'Escape') thumbs.classList.contains('on') ? thumbs.classList.remove('on') : reader.classList.remove('on');
       return;
     }
     if (e.target.tagName === 'INPUT') return;
@@ -286,7 +498,7 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
     openReader();
   });
   document.getElementById('buy').addEventListener('click', () => toast('Stripe Checkout for The Story So Far opens here.'));
-  document.getElementById('again').addEventListener('click', openReader);
+  document.getElementById('again').addEventListener('click', () => { store.set(0); goPage(0); });
 }
 </script>
 </body>
