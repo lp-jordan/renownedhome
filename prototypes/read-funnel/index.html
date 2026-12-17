@@ -310,12 +310,12 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
   };
   const guide = (i, anim = true) => {
     const b = box(i), list = PAGES[i].panels, m = pgs[i].querySelector('.mask');
-    if (!guided || !list.length) {
+    if (!guided || panel < 0 || panel >= list.length) { // full page before and after the panels
       reset(i); apply(i, anim);
       m.style.width = `${b.fw}px`; m.style.height = `${b.fh}px`;
       return;
     }
-    const [x, y, w, h] = list[clamp(panel, 0, list.length - 1)];
+    const [x, y, w, h] = list[panel];
     const pw = w * b.fw, ph = h * b.fh, s = Math.min(b.W / pw, b.H / ph) * .98;
     const tx = b.W / 2 - b.fx - s * (x * b.fw + pw / 2), ty = b.H / 2 - b.fy - s * (y * b.fh + ph / 2);
     state[i] = {s, tx, ty};
@@ -337,7 +337,7 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
     count.style.pointerEvents = i >= N ? 'none' : '';
     if (i < N) {
       store.set(i);
-      if (guided) { panel = enterAtEnd ? Math.max(0, PAGES[i].panels.length - 1) : 0; guide(i, false); }
+      if (guided) { panel = enterAtEnd && PAGES[i].panels.length ? PAGES[i].panels.length : -1; guide(i, false); }
     }
     enterAtEnd = false;
   };
@@ -357,12 +357,13 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
   };
   const next = () => {
     if (cur >= N) return;
-    if (guided && panel < PAGES[cur].panels.length - 1) { panel++; guide(cur); return; }
+    const L = PAGES[cur].panels.length;
+    if (guided && L && panel < L) { panel++; guide(cur); return; }
     if (!guided && state[cur].s > 1.01) { reset(cur); apply(cur, true); }
     goPage(cur + 1);
   };
   const prev = () => {
-    if (guided && cur < N && panel > 0) { panel--; guide(cur); return; }
+    if (guided && cur < N && panel > -1 && PAGES[cur].panels.length) { panel--; guide(cur); return; }
     if (cur === 0) return;
     if (!guided && cur < N && state[cur].s > 1.01) { reset(cur); apply(cur, true); }
     enterAtEnd = true;
@@ -449,7 +450,7 @@ input[type=email]:focus{outline:2px solid var(--brass);outline-offset:1px}
     guideBtn.setAttribute('aria-pressed', on);
     reader.classList.toggle('guided', on);
     PAGES.forEach((_, i) => { reset(i); apply(i); });
-    panel = 0;
+    panel = -1;
     if (cur < N) guide(cur);
     showChrome(true);
   };
