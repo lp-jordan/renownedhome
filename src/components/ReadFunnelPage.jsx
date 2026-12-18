@@ -22,7 +22,7 @@ const RESUME_KEY = "rn-read-page";
 const COPY = {
   introHeading: "A supernatural detective mystery.",
   introBody: [
-    "Renowned is a 6-part period detective story set in 1920s Denver. It’s a fusion of my favorite things — history, mystery, and a pinch of the supernatural.",
+    "Renowned is a 6-part period detective story set in 1920s Denver. It’s a fusion of my favorite things: history, mystery, and a pinch of the supernatural.",
     "It’s a passion project, funded out of pocket and through crowdfunding campaigns. Every dollar brought in is invested back into the story.",
     "The best way to support us is to buy it, read it, and come back for more when the next issue launches.",
     "We hope you love it. We love making it.",
@@ -95,7 +95,7 @@ export default function ReadFunnelPage({ bootstrap }) {
 
   useSeo(
     "Read Renowned #1 Free | Renowned",
-    "Read the full first issue of Renowned free — a supernatural detective mystery set in 1920s Denver.",
+    "Read the full first issue of Renowned free: a supernatural detective mystery set in 1920s Denver.",
     typeof window !== "undefined" ? `${window.location.origin}/read` : "",
     false,
     issue?.coverImage || ""
