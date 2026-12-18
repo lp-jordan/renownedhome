@@ -22,12 +22,13 @@ const RESUME_KEY = "rn-read-page";
 const COPY = {
   introHeading: "A supernatural detective mystery.",
   introBody: [
-    "Denver, 1923. Legendary detective Abraham Bone arrives in town for a gala thrown in his honor, and finds himself the focus of peers and strangers alike.",
-    "In a town that’s seen as much change as he has, Bone must face the twilight of his career, an elusive killer, and something much scarier: a family looking to him for protection.",
+    "Renowned is a 6-part period detective story set in 1920s Denver. It’s a fusion of my favorite things — history, mystery, and a pinch of the supernatural.",
+    "It’s a passion project, funded out of pocket and through crowdfunding campaigns. Every dollar brought in is invested back into the story.",
+    "The best way to support us is to buy it, read it, and come back for more when the next issue launches.",
+    "We hope you love it. We love making it.",
   ],
   teamHeading: "I’m Jordan.",
-  teamBody:
-    "I make Renowned with a small independent team. It’s funded by readers: every dollar that comes in goes into the next issue.",
+  teamBody: "I make Renowned with a small independent team.",
   offerHeading: "Read issue #1 free.",
   offerBody: "Enter your email to read the whole first issue now. We’ll only ever email you when a new issue launches.",
   offerButton: "Read issue #1",

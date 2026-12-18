@@ -3737,3 +3737,12 @@
 [data-redesign="1"] .adm .delivery-topbar__left { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 [data-redesign="1"] .adm .delivery-topbar__label { color: var(--adm-dim); font-size: 0.8rem; font-weight: 700; }
 [data-redesign="1"] .adm .delivery-footer-note { color: var(--adm-dim); font-size: 0.8rem; }
+
+/* /read slides: four-paragraph intro must fit short phones (iPhone SE)
+   without scrolling — scale type and spacing by viewport height. */
+@media (max-height: 720px) {
+  [data-redesign="1"] .rf-slide { padding-top: calc(64px + env(safe-area-inset-top)); padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  [data-redesign="1"] .rf h2 { font-size: clamp(24px, 5.2vh, 34px); }
+  [data-redesign="1"] .rf-copy p { font-size: clamp(14.5px, 2.75vh, 17px); line-height: 1.45; margin: 0 0 0.7em; }
+  [data-redesign="1"] .rf-brand { width: 96px; }
+}
